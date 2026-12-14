@@ -14,7 +14,7 @@ export const accountOpeningUploadSchema = z.object({
     .string()
     .trim()
     .min(1, "Client Code is required")
-    .max(50, "Client Code must be 50 characters or less"),
+    .regex(/^\d{8}$/, "Client Code must be exactly 8 digits"),
   firstName: z
     .string()
     .trim()

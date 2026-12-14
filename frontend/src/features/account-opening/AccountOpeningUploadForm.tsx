@@ -97,7 +97,9 @@ export function AccountOpeningUploadForm({
       <div className="grid gap-5 md:grid-cols-2">
         <Input
           label="Client Code"
-          placeholder="Enter client code"
+          placeholder="Enter 8-digit client code"
+          inputMode="numeric"
+          maxLength={8}
           error={errors.clientCode?.message}
           {...register("clientCode")}
         />
