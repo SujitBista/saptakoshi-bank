@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { DOCUMENT_STATUSES, USER_ROLES } from "@saptakoshi/shared";
 import { withTransaction } from "../config/database";
+import { getUploadDir } from "../config/upload-dir";
 import type { AuthenticatedUser } from "../middleware/auth.middleware";
 import * as accountOpeningDocumentRepository from "../repositories/account-opening-document.repository";
 import * as branchRepository from "../repositories/branch.repository";
@@ -10,7 +11,6 @@ import * as userRepository from "../repositories/user.repository";
 
 const ALLOWED_EXTENSIONS = new Set([".pdf"]);
 const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;
-const DEFAULT_UPLOAD_DIR = path.join(process.cwd(), "uploads");
 
 export class AccountOpeningDocumentError extends Error {
   constructor(
@@ -100,10 +100,6 @@ export interface AccountOpeningDocumentFileResult {
   absoluteFilePath: string;
   originalFileName: string;
   mimeType: string;
-}
-
-function getUploadDir(): string {
-  return path.resolve(process.env.UPLOAD_DIR?.trim() || DEFAULT_UPLOAD_DIR);
 }
 
 function sanitizePathSegment(value: string, fieldLabel: string): string {

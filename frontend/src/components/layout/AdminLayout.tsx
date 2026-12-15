@@ -31,6 +31,7 @@ const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
       { href: "/admin/product-papers", label: "Product Papers" },
       { href: "/admin/policies", label: "Policies" },
       { href: "/admin/circulars", label: "Circulars" },
+      { href: "/admin/backups", label: "Backups" },
     ],
   },
   {

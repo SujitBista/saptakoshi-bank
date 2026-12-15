@@ -8,7 +8,8 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:migrate": "tsx src/scripts/migrate.ts"
+    "db:migrate": "tsx src/scripts/migrate.ts",
+    "backup:uploads": "tsx src/scripts/backup-uploads.ts"
   },
   "dependencies": {
     "@saptakoshi/shared": "file:../packages/shared",
@@ -16,9 +17,11 @@
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^5.1.0",
+    "fflate": "^0.8.4",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.2.0",
-    "pg": "^8.21.0"
+    "pg": "^8.21.0",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
@@ -28,6 +31,7 @@
     "@types/multer": "^2.1.0",
     "@types/node": "^20",
     "@types/pg": "^8.20.0",
+    "@types/yauzl": "^3.4.0",
     "tsx": "^4.19.0",
     "typescript": "^5",
     "vitest": "^3.2.6"
