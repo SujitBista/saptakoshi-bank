@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { USER_ROLES } from "@saptakoshi/shared";
 import {
   changeOwnPassword,
   UserError,
@@ -7,6 +8,7 @@ import {
   AuthError,
   login as adminLogin,
 } from "../services/admin-auth.service";
+import { recordUserActivity } from "../services/user-activity.service";
 
 export async function login(req: Request, res: Response): Promise<void> {
   const { email, password } = req.body as {
@@ -21,6 +23,14 @@ export async function login(req: Request, res: Response): Promise<void> {
 
   try {
     const result = await adminLogin(email, password);
+    void recordUserActivity({
+      userId: result.user.id,
+      action: "SIGNED_IN",
+      description:
+        result.user.role === USER_ROLES.ADMIN
+          ? "Signed in to the admin portal"
+          : "Signed in to the staff portal",
+    });
     res.json(result);
   } catch (error) {
     if (error instanceof AuthError) {

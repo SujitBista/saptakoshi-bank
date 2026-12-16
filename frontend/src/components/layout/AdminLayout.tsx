@@ -27,6 +27,7 @@ const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
     items: [
       { href: "/admin/branches", label: "Branches" },
       { href: "/admin/users", label: "Users" },
+      { href: "/admin/user-activity", label: "User Activity" },
       { href: "/admin/document-review", label: "Document Review" },
       { href: "/admin/product-papers", label: "Product Papers" },
       { href: "/admin/policies", label: "Policies" },
@@ -190,7 +191,7 @@ export function AdminLayout({
           </div>
         </aside>
 
-        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
   );

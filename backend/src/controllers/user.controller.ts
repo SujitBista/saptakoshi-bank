@@ -12,6 +12,7 @@ import {
   updateUserStatus,
   UserError,
 } from "../services/user.service";
+import { recordUserActivity } from "../services/user-activity.service";
 
 function parsePositiveInt(
   value: unknown,
@@ -131,6 +132,13 @@ export async function getUser(req: Request, res: Response): Promise<void> {
 export async function postUser(req: Request, res: Response): Promise<void> {
   try {
     const user = await createUser(req.body);
+    if (req.user) {
+      void recordUserActivity({
+        userId: req.user.id,
+        action: "CREATED_USER",
+        description: `Created a staff account for ${user.fullName}`,
+      });
+    }
     res.status(201).json({ user });
   } catch (error) {
     handleUserError(error, res);
@@ -147,6 +155,13 @@ export async function putUser(req: Request, res: Response): Promise<void> {
 
   try {
     const user = await updateUser(id, req.body);
+    if (req.user) {
+      void recordUserActivity({
+        userId: req.user.id,
+        action: "UPDATED_USER",
+        description: `Updated the profile for ${user.fullName}`,
+      });
+    }
     res.json({ user });
   } catch (error) {
     handleUserError(error, res);
@@ -173,6 +188,13 @@ export async function patchUserStatus(
 
   try {
     const user = await updateUserStatus(id, isActive);
+    if (req.user) {
+      void recordUserActivity({
+        userId: req.user.id,
+        action: "CHANGED_USER_STATUS",
+        description: `Set ${user.fullName} to ${user.isActive ? "active" : "inactive"}`,
+      });
+    }
     res.json({ user });
   } catch (error) {
     handleUserError(error, res);
@@ -207,6 +229,11 @@ export async function patchUserTransfer(
       { branchId, remarks },
       transferredBy
     );
+    void recordUserActivity({
+      userId: transferredBy,
+      action: "TRANSFERRED_USER",
+      description: `Transferred ${user.fullName} to ${user.branchName ?? "another branch"}`,
+    });
     res.json({ user });
   } catch (error) {
     handleUserError(error, res);
@@ -226,6 +253,13 @@ export async function patchUserResetPassword(
 
   try {
     const user = await resetUserPassword(id, req.body);
+    if (req.user) {
+      void recordUserActivity({
+        userId: req.user.id,
+        action: "RESET_PASSWORD",
+        description: `Reset the password for ${user.fullName}`,
+      });
+    }
     res.json({ user });
   } catch (error) {
     handleUserError(error, res);

@@ -12,6 +12,7 @@ import {
   updateAccountOpeningDocument,
   uploadAccountOpeningDocument,
 } from "../services/account-opening-document.service";
+import { recordUserActivity } from "../services/user-activity.service";
 
 function parsePositiveInt(
   value: unknown,
@@ -229,6 +230,11 @@ export async function postAccountOpeningDocument(
       file: req.file,
     });
 
+    void recordUserActivity({
+      userId: req.user.id,
+      action: "UPLOADED_DOCUMENT",
+      description: `Uploaded account opening document ${document.documentNo} for ${document.firstName} ${document.lastName}`,
+    });
     res.status(201).json({ document });
   } catch (error) {
     handleAccountOpeningDocumentError(
@@ -260,6 +266,11 @@ export async function postApproveAccountOpeningDocument(
       documentId,
     });
 
+    void recordUserActivity({
+      userId: req.user.id,
+      action: "APPROVED_DOCUMENT",
+      description: `Approved account opening document ${document.documentNo} for ${document.firstName} ${document.lastName}`,
+    });
     res.json({ document });
   } catch (error) {
     handleAccountOpeningDocumentError(
@@ -295,6 +306,11 @@ export async function postRejectAccountOpeningDocument(
           : undefined,
     });
 
+    void recordUserActivity({
+      userId: req.user.id,
+      action: "REJECTED_DOCUMENT",
+      description: `Rejected account opening document ${document.documentNo} for ${document.firstName} ${document.lastName}`,
+    });
     res.json({ document });
   } catch (error) {
     handleAccountOpeningDocumentError(

@@ -10,6 +10,7 @@ import {
   MAX_DAILY_CASH_DENOMINATION_PAGE_SIZE,
   updateDailyCashDenomination,
 } from "../services/daily-cash-denomination.service";
+import { recordUserActivity } from "../services/user-activity.service";
 
 function parsePositiveInt(
   value: unknown,
@@ -60,6 +61,12 @@ export async function postDailyCashDenomination(
       ...req.body,
     });
 
+    const amount = new Intl.NumberFormat("en-NP").format(denomination.totalAmount);
+    void recordUserActivity({
+      userId: req.user.id,
+      action: "SUBMITTED_CASH",
+      description: `Submitted the daily cash count for ${denomination.denominationDate} (NPR ${amount})`,
+    });
     res.status(201).json({ denomination });
   } catch (error) {
     handleDailyCashDenominationError(error, res);
