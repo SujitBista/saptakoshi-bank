@@ -1,5 +1,7 @@
 export const APP_NAME = "Saptakoshi Bank";
 
+export const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+
 export const API_VERSION = "v1";
 
 export const USER_ROLES = {

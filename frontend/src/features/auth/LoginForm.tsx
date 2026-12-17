@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { LoginResponse } from "@saptakoshi/shared";
-import { USER_ROLES } from "@saptakoshi/shared";
+import { IDLE_TIMEOUT_MS, USER_ROLES } from "@saptakoshi/shared";
 import { ApiError, apiClient } from "@/lib/api-client";
 import {
+  clearIdleLogout,
   getDashboardPathForRole,
+  hasIdleLogout,
   getResetPasswordPathForRole,
   getUser,
   isAuthenticated,
@@ -30,6 +32,8 @@ type LoginFormProps = {
 export function LoginForm({ redirectPath }: LoginFormProps) {
   const router = useRouter();
   const [apiError, setApiError] = useState<string | null>(null);
+  const [idleNotice, setIdleNotice] = useState(false);
+  const idleMinutes = IDLE_TIMEOUT_MS / 60_000;
 
   const {
     register,
@@ -42,6 +46,15 @@ export function LoginForm({ redirectPath }: LoginFormProps) {
       password: "",
     },
   });
+
+  useEffect(() => {
+    if (!hasIdleLogout()) return;
+
+    setIdleNotice(true);
+    const timer = window.setTimeout(clearIdleLogout, 0);
+
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated()) return;
@@ -102,6 +115,15 @@ export function LoginForm({ redirectPath }: LoginFormProps) {
       </div>
       <CardContent className="px-8 py-8">
         <form className="space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+          {idleNotice ? (
+            <div
+              className="rounded-lg border border-brand-blue-25 bg-brand-blue-05 px-4 py-3 text-sm text-brand-blue"
+              role="status"
+            >
+              You were signed out after {idleMinutes} minutes of inactivity.
+            </div>
+          ) : null}
+
           {apiError ? (
             <div
               className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"

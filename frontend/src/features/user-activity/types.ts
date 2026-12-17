@@ -39,6 +39,7 @@ export const ACTIVITY_PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
 export const USER_ACTIVITY_ACTIONS = [
   { value: "SIGNED_IN", label: "Signed in" },
+  { value: "SIGNED_OUT", label: "Signed out" },
   { value: "UPLOADED_DOCUMENT", label: "Document uploaded" },
   { value: "APPROVED_DOCUMENT", label: "Document approved" },
   { value: "REJECTED_DOCUMENT", label: "Document rejected" },

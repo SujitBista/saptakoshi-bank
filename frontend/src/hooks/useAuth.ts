@@ -1,13 +1,22 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { UserRole } from "@saptakoshi/shared";
-import { USER_ROLES } from "@saptakoshi/shared";
+import { IDLE_TIMEOUT_MS, USER_ROLES } from "@saptakoshi/shared";
 import {
+  logoutCurrentSession,
+  validateCurrentSession,
+} from "@/features/auth/api";
+import { subscribeUnauthorized } from "@/lib/api-client";
+import {
+  AUTH_TOKEN_STORAGE_KEY,
   getResetPasswordPathForRole,
+  getSessionIdleMs,
   getUser,
   isAuthenticated,
+  markIdleLogout,
+  recordSessionActivity,
   removeToken,
 } from "@/lib/auth";
 
@@ -43,6 +52,7 @@ export function useAuth(options: UseAuthOptions = {}) {
   } = options;
   const router = useRouter();
   const pathname = usePathname();
+  const loggingOut = useRef(false);
   const storedUser = getUser();
   const allowedRolesKey = allowedRoles?.join("|") ?? "";
   const resetPasswordPath = storedUser
@@ -52,6 +62,88 @@ export function useAuth(options: UseAuthOptions = {}) {
     ? isRoleAllowed(storedUser.role, requiredRole, allowedRoles) &&
       (!storedUser.mustResetPassword || pathname === resetPasswordPath)
     : false;
+
+  useEffect(() => {
+    return subscribeUnauthorized(() => {
+      if (getSessionIdleMs() >= IDLE_TIMEOUT_MS) {
+        markIdleLogout();
+      }
+      removeToken();
+      router.replace(loginPath);
+    });
+  }, [loginPath, router]);
+
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key !== AUTH_TOKEN_STORAGE_KEY || event.newValue) return;
+      router.replace(loginPath);
+    }
+
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [loginPath, router]);
+
+  useEffect(() => {
+    if (!isAuthenticated() || loggingOut.current) return;
+
+    void validateCurrentSession().catch(() => {
+      // A rejected session ends through subscribeUnauthorized.
+      // A network failure leaves the current page in place.
+    });
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isAuthenticated()) return;
+
+    recordSessionActivity();
+    let lastHeartbeatAt = Date.now();
+    let heartbeatTimer = 0;
+
+    function sendHeartbeat() {
+      if (loggingOut.current) return;
+      lastHeartbeatAt = Date.now();
+      void validateCurrentSession().catch(() => {
+        // A rejected session ends through subscribeUnauthorized.
+      });
+    }
+
+    function onActivity() {
+      recordSessionActivity();
+      if (loggingOut.current) return;
+
+      const now = Date.now();
+      if (now - lastHeartbeatAt >= 30_000) {
+        sendHeartbeat();
+      }
+
+      window.clearTimeout(heartbeatTimer);
+      heartbeatTimer = window.setTimeout(sendHeartbeat, 2_000);
+    }
+
+    function signOutIfIdle() {
+      if (getSessionIdleMs() >= IDLE_TIMEOUT_MS) {
+        void endSession("idle");
+      }
+    }
+
+    const events = ["mousemove", "pointerdown", "keydown", "scroll", "touchstart"];
+    for (const eventName of events) {
+      window.addEventListener(eventName, onActivity, { passive: true });
+    }
+    document.addEventListener("visibilitychange", signOutIfIdle);
+    const idleTimer = window.setInterval(signOutIfIdle, 1_000);
+
+    return () => {
+      window.clearTimeout(heartbeatTimer);
+      window.clearInterval(idleTimer);
+      document.removeEventListener("visibilitychange", signOutIfIdle);
+      for (const eventName of events) {
+        window.removeEventListener(eventName, onActivity);
+      }
+    };
+    // endSession is recreated each render and reads the latest login path
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -85,9 +177,26 @@ export function useAuth(options: UseAuthOptions = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowedRolesKey, forbiddenPath, loginPath, pathname, requiredRole]);
 
+  async function endSession(reason?: "idle") {
+    if (loggingOut.current) return;
+    loggingOut.current = true;
+
+    if (reason === "idle") {
+      markIdleLogout();
+    }
+
+    try {
+      await logoutCurrentSession(reason);
+    } catch {
+      // The browser session still ends. A second attempt cannot revive a cleared token.
+    } finally {
+      removeToken();
+      router.replace(loginPath);
+    }
+  }
+
   function handleLogout() {
-    removeToken();
-    router.push(loginPath);
+    void endSession();
   }
 
   return {
