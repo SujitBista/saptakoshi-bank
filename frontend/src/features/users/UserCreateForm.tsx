@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { PASSWORD_POLICY_HINT } from "@saptakoshi/shared";
 import { ApiError } from "@/lib/api-client";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -107,7 +108,9 @@ export function UserCreateForm({
       <Input
         label="Temporary Password"
         type="password"
+        autoComplete="new-password"
         placeholder="Enter temporary password"
+        hint={PASSWORD_POLICY_HINT}
         error={errors.password?.message}
         {...register("password")}
       />

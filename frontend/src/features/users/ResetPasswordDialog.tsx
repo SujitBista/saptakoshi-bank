@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { PASSWORD_POLICY_HINT } from "@saptakoshi/shared";
 import { ApiError } from "@/lib/api-client";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { resetUserPassword } from "@/features/users/api";
 import {
-  resetPasswordSchema,
+  createResetPasswordSchema,
   type ResetPasswordSchemaValues,
 } from "@/features/users/user-schema";
 import type { User } from "@/features/users/types";
@@ -27,6 +28,17 @@ export function ResetPasswordDialog({
   onSuccess,
 }: ResetPasswordDialogProps) {
   const [apiError, setApiError] = useState<string | null>(null);
+  const userRef = useRef(user);
+  userRef.current = user;
+
+  const schema = useMemo(
+    () =>
+      createResetPasswordSchema(() => ({
+        username: userRef.current?.username,
+        email: userRef.current?.email,
+      })),
+    []
+  );
 
   const {
     register,
@@ -34,7 +46,7 @@ export function ResetPasswordDialog({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordSchemaValues>({
-    resolver: zodResolver(resetPasswordSchema),
+    resolver: zodResolver(schema),
     defaultValues: { password: "" },
   });
 
@@ -92,7 +104,9 @@ export function ResetPasswordDialog({
         <Input
           label="New Temporary Password"
           type="password"
+          autoComplete="new-password"
           placeholder="Enter new password"
+          hint={PASSWORD_POLICY_HINT}
           error={errors.password?.message}
           {...register("password")}
         />

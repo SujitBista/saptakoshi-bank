@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import type { AuthUser } from "@saptakoshi/shared";
+import { PASSWORD_POLICY_HINT, type AuthUser } from "@saptakoshi/shared";
 import { ApiError } from "@/lib/api-client";
 import {
   getDashboardPathForRole,
@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { resetOwnPassword } from "@/features/auth/api";
 import {
-  ownPasswordResetSchema,
+  createOwnPasswordResetSchema,
   type OwnPasswordResetSchemaValues,
 } from "@/features/auth/reset-password-schema";
 
@@ -27,6 +27,17 @@ export function ResetPasswordForm({ user }: ResetPasswordFormProps) {
   const router = useRouter();
   const [apiError, setApiError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const userRef = useRef(user);
+  userRef.current = user;
+
+  const schema = useMemo(
+    () =>
+      createOwnPasswordResetSchema(() => ({
+        username: userRef.current.username,
+        email: userRef.current.email,
+      })),
+    []
+  );
 
   const {
     register,
@@ -34,7 +45,7 @@ export function ResetPasswordForm({ user }: ResetPasswordFormProps) {
     reset,
     formState: { errors, isSubmitting },
   } = useForm<OwnPasswordResetSchemaValues>({
-    resolver: zodResolver(ownPasswordResetSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       currentPassword: "",
       newPassword: "",
@@ -113,6 +124,7 @@ export function ResetPasswordForm({ user }: ResetPasswordFormProps) {
             type="password"
             autoComplete="new-password"
             placeholder="Enter new password"
+            hint={PASSWORD_POLICY_HINT}
             error={errors.newPassword?.message}
             {...register("newPassword")}
           />

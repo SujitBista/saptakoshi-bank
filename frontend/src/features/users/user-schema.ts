@@ -1,4 +1,6 @@
+import { getPasswordPolicyError } from "@saptakoshi/shared";
 import { z } from "zod";
+import { passwordFieldSchema } from "@/lib/password-schema";
 
 const roleSchema = z.enum(["ADMIN", "MAKER", "CHECKER", "TELLER"]);
 const statusSchema = z.enum(["active", "inactive"]);
@@ -21,12 +23,29 @@ export const userCreateFormSchema = z
       .min(1, "Email is required")
       .max(255, "Email must be 255 characters or less")
       .email("Enter a valid email address"),
-    password: z.string().trim().min(1, "Temporary password is required"),
+    password: passwordFieldSchema("Temporary password"),
     branchId: z.string(),
     role: roleSchema,
     status: statusSchema,
   })
   .superRefine((values, context) => {
+    const passwordError = getPasswordPolicyError(values.password, {
+      label: "Temporary password",
+      username: values.username,
+      email: values.email,
+    });
+    const strengthError = getPasswordPolicyError(values.password, {
+      label: "Temporary password",
+    });
+
+    if (passwordError && passwordError !== strengthError) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: passwordError,
+        path: ["password"],
+      });
+    }
+
     if (
       (values.role === "MAKER" ||
         values.role === "CHECKER" ||
@@ -78,9 +97,15 @@ export const userEditFormSchema = z
     }
   });
 
-export const resetPasswordSchema = z.object({
-  password: z.string().trim().min(1, "Password is required"),
-});
+export function createResetPasswordSchema(
+  getIdentity: () => { username?: string; email?: string }
+) {
+  return z.object({
+    password: passwordFieldSchema("Password", getIdentity),
+  });
+}
+
+const resetPasswordSchema = createResetPasswordSchema(() => ({}));
 
 export const transferBranchSchema = z
   .object({

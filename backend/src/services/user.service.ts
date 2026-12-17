@@ -1,4 +1,4 @@
-import { USER_ROLES, normalizeUserRole } from "@saptakoshi/shared";
+import { USER_ROLES, getPasswordPolicyError, normalizeUserRole } from "@saptakoshi/shared";
 import { comparePassword, hashPassword } from "../auth/password";
 import { withTransaction } from "../config/database";
 import * as branchRepository from "../repositories/branch.repository";
@@ -169,11 +169,33 @@ async function validateBranchForRole(
   return branchId;
 }
 
-function validatePassword(password: string | undefined, fieldLabel: string): string {
-  const value = password?.trim();
+function requireEnteredPassword(
+  password: string | undefined,
+  fieldLabel: string
+): string {
+  const value = password?.trim() ?? "";
 
   if (!value) {
     throw new UserError(`${fieldLabel} is required`);
+  }
+
+  return value;
+}
+
+function validateNewPassword(
+  password: string | undefined,
+  fieldLabel: string,
+  identity?: { username?: string; email?: string }
+): string {
+  const value = password?.trim() ?? "";
+  const message = getPasswordPolicyError(value, {
+    label: fieldLabel,
+    username: identity?.username,
+    email: identity?.email,
+  });
+
+  if (message) {
+    throw new UserError(message);
   }
 
   return value;
@@ -262,7 +284,10 @@ export async function createUser(payload: CreateUserPayload): Promise<UserDto> {
 
   const role = validateRole(payload.role ?? USER_ROLES.MAKER);
   const branchId = await validateBranchForRole(role, payload.branchId ?? null);
-  const password = validatePassword(payload.password, "Temporary password");
+  const password = validateNewPassword(payload.password, "Temporary password", {
+    username,
+    email,
+  });
   const passwordHash = await hashPassword(password);
 
   const row = await userRepository.create({
@@ -418,7 +443,10 @@ export async function resetUserPassword(
     throw new UserError("User not found", 404);
   }
 
-  const password = validatePassword(payload.password, "Password");
+  const password = validateNewPassword(payload.password, "Password", {
+    username: existing.username,
+    email: existing.email,
+  });
   const passwordHash = await hashPassword(password);
 
   const row = await userRepository.updatePassword(id, passwordHash, true);
@@ -440,12 +468,22 @@ export async function changeOwnPassword(
     throw new UserError("User not found", 404);
   }
 
-  const currentPassword = validatePassword(payload.currentPassword, "Current password");
-  const newPassword = validatePassword(payload.newPassword, "New password");
+  const currentPassword = requireEnteredPassword(
+    payload.currentPassword,
+    "Current password"
+  );
+  const newPassword = validateNewPassword(payload.newPassword, "New password", {
+    username: existing.username,
+    email: existing.email,
+  });
 
   const passwordMatches = await comparePassword(currentPassword, existing.password_hash);
   if (!passwordMatches) {
     throw new UserError("Current password is incorrect", 400);
+  }
+
+  if (currentPassword.toLowerCase() === newPassword.toLowerCase()) {
+    throw new UserError("New password must be different from the current password");
   }
 
   const passwordHash = await hashPassword(newPassword);
