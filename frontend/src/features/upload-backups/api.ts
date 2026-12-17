@@ -1,6 +1,9 @@
 import { ApiError, apiClient, getApiBaseUrl } from "@/lib/api-client";
 import { getToken } from "@/lib/auth";
 import type {
+  BackupDestination,
+  BackupDestinationInput,
+  BackupDestinationResponse,
   UploadBackupCreated,
   UploadBackupCreatedResponse,
   UploadBackupListResponse,
@@ -10,6 +13,31 @@ export async function fetchUploadBackups(): Promise<UploadBackupListResponse> {
   return apiClient<UploadBackupListResponse>("/api/admin/upload-backups", {
     token: getToken(),
   });
+}
+
+export async function saveBackupDestination(
+  input: BackupDestinationInput
+): Promise<BackupDestination> {
+  const response = await apiClient<BackupDestinationResponse>(
+    "/api/admin/upload-backups/destination",
+    {
+      method: "PUT",
+      token: getToken(),
+      body: input,
+    }
+  );
+  return response.destination;
+}
+
+export function backupDestinationLabel(destination: BackupDestination | null): string | null {
+  if (!destination) {
+    return null;
+  }
+  if (destination.kind === "local") {
+    return destination.destinationPath;
+  }
+  const host = destination.host.includes(":") ? `[${destination.host}]` : destination.host;
+  return `${host}:${destination.remotePath}`;
 }
 
 export async function createUploadBackup(): Promise<UploadBackupCreated> {

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, type ReadStream } from "node:fs";
+import { constants as fsConstants, createReadStream, createWriteStream, type ReadStream } from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import * as yauzl from "yauzl";
@@ -17,6 +18,7 @@ export interface BackupUploadsOptions {
   uploadDir?: string;
   backupDir?: string;
   now?: Date;
+  requireExistingBackupDir?: boolean;
 }
 
 export interface BackupUploadsResult {
@@ -44,7 +46,11 @@ export async function backupUploads(
   options: BackupUploadsOptions = {}
 ): Promise<BackupUploadsResult> {
   const uploadDir = await resolveUploadDirectory(options.uploadDir);
-  const backupDir = await resolveBackupDirectory(uploadDir, options.backupDir);
+  const backupDir = await resolveBackupDirectory(
+    uploadDir,
+    options.backupDir,
+    options.requireExistingBackupDir === true
+  );
   const tree = await collectArchiveTree(uploadDir);
   const zipPath = await allocateZipPath(backupDir, options.now ?? new Date());
 
@@ -69,8 +75,10 @@ export function isUploadBackupFileName(fileName: string): boolean {
   return BACKUP_FILE_NAME_PATTERN.test(fileName);
 }
 
-export async function listUploadBackups(): Promise<UploadBackupSummary[]> {
-  const backupDir = await readBackupDirectory();
+export async function listUploadBackups(
+  backupDirOverride?: string
+): Promise<UploadBackupSummary[]> {
+  const backupDir = await readBackupDirectory(backupDirOverride);
   if (!backupDir) {
     return [];
   }
@@ -113,13 +121,14 @@ export async function listUploadBackups(): Promise<UploadBackupSummary[]> {
 }
 
 export async function resolveUploadBackupFile(
-  fileName: string
+  fileName: string,
+  backupDirOverride?: string
 ): Promise<{ absolutePath: string; fileName: string }> {
   if (!isUploadBackupFileName(fileName)) {
     throw new Error(BACKUP_NOT_FOUND_MESSAGE);
   }
 
-  const backupDir = await readBackupDirectory();
+  const backupDir = await readBackupDirectory(backupDirOverride);
   if (!backupDir) {
     throw new Error(BACKUP_NOT_FOUND_MESSAGE);
   }
@@ -146,24 +155,60 @@ export async function resolveUploadBackupFile(
   return { absolutePath, fileName };
 }
 
-async function readBackupDirectory(): Promise<string | null> {
-  const configured = getBackupDir();
+async function readBackupDirectory(override?: string): Promise<string | null> {
+  const trimmedOverride = override?.trim() ?? "";
+  const required = trimmedOverride.length > 0;
+  const configured = required ? path.resolve(trimmedOverride) : getBackupDir();
   let stats;
 
   try {
     stats = await fs.stat(configured);
   } catch (error) {
     if (isErrno(error, "ENOENT")) {
+      if (required) {
+        throw new Error(`Backup folder was not found: ${configured}`);
+      }
       return null;
     }
     throw new Error(`Unable to read backup directory: ${errorMessage(error)}`);
   }
 
   if (!stats.isDirectory()) {
-    throw new Error(`Backup path is not a directory: ${configured}`);
+    throw new Error(
+      required
+        ? `Backup path is not a folder: ${configured}`
+        : `Backup path is not a directory: ${configured}`
+    );
   }
 
   return fs.realpath(configured);
+}
+
+export async function resolveExistingBackupDirectory(
+  rawPath: string,
+  uploadDirOverride?: string
+): Promise<string> {
+  const expanded = expandBackupPath(rawPath);
+  if (!expanded || expanded.includes("\0")) {
+    throw new Error("Enter the full folder path on the hard disk.");
+  }
+  if (!path.isAbsolute(expanded)) {
+    throw new Error("Enter a full path to a folder that already exists on the hard disk.");
+  }
+
+  const uploadDir = await resolveUploadDirectory(uploadDirOverride);
+  return resolveBackupDirectory(uploadDir, expanded, true);
+}
+
+function expandBackupPath(rawPath: string): string {
+  const trimmed = rawPath.trim();
+  if (trimmed === "~") {
+    return os.homedir();
+  }
+  if (trimmed.startsWith("~/") || trimmed.startsWith(`~${path.sep}`)) {
+    return path.join(os.homedir(), trimmed.slice(2));
+  }
+  return trimmed;
 }
 
 async function resolveUploadDirectory(override?: string): Promise<string> {
@@ -186,8 +231,34 @@ async function resolveUploadDirectory(override?: string): Promise<string> {
   return fs.realpath(resolved);
 }
 
-async function resolveBackupDirectory(uploadDir: string, override?: string): Promise<string> {
+async function resolveBackupDirectory(
+  uploadDir: string,
+  override?: string,
+  requireExisting = false
+): Promise<string> {
   const resolved = override?.trim() ? path.resolve(override) : getBackupDir();
+
+  if (requireExisting) {
+    let stats;
+    try {
+      stats = await fs.stat(resolved);
+    } catch (error) {
+      if (isErrno(error, "ENOENT")) {
+        throw new Error(`Backup folder was not found: ${resolved}`);
+      }
+      throw new Error(`Unable to read backup folder: ${errorMessage(error)}`);
+    }
+
+    if (!stats.isDirectory()) {
+      throw new Error(`Backup path is not a folder: ${resolved}`);
+    }
+
+    const realBackupDir = await fs.realpath(resolved);
+    assertBackupDirOutsideUploads(uploadDir, realBackupDir);
+    await assertBackupDirectoryWritable(realBackupDir);
+    return realBackupDir;
+  }
+
   assertBackupDirOutsideUploads(uploadDir, await prospectiveRealPath(resolved));
   await fs.mkdir(resolved, { recursive: true });
   const realBackupDir = await fs.realpath(resolved);
@@ -199,6 +270,14 @@ async function resolveBackupDirectory(uploadDir: string, override?: string): Pro
   }
 
   return realBackupDir;
+}
+
+async function assertBackupDirectoryWritable(backupDir: string): Promise<void> {
+  try {
+    await fs.access(backupDir, fsConstants.W_OK);
+  } catch {
+    throw new Error(`Unable to write to the backup folder: ${backupDir}`);
+  }
 }
 
 async function prospectiveRealPath(target: string): Promise<string> {

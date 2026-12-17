@@ -25,7 +25,7 @@ export function CardHeader({ title, description }: CardHeaderProps) {
     <div className="border-b border-brand-blue-15 px-6 py-5">
       <h2 className="text-lg font-semibold text-brand-blue">{title}</h2>
       {description ? (
-        <p className="mt-1 text-sm text-brand-black-75">{description}</p>
+        <p className="mt-1 break-words text-sm text-brand-black-75">{description}</p>
       ) : null}
     </div>
   );

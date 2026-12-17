@@ -4,7 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
-import { backupUploads, listUploadBackups, resolveUploadBackupFile } from "./upload-backup";
+import {
+  backupUploads,
+  listUploadBackups,
+  resolveExistingBackupDirectory,
+  resolveUploadBackupFile,
+} from "./upload-backup";
 
 const execFileAsync = promisify(execFile);
 
@@ -137,6 +142,62 @@ describe("backupUploads", () => {
     await expect(resolveUploadBackupFile("uploads-2026-12-14_14-30-09.zip")).rejects.toThrow(
       "Backup file was not found."
     );
+  });
+
+  it("writes into an existing hard disk folder and does not create a missing one", async () => {
+    const { root, uploadDir, backupDir } = await createTempDirs();
+    await writeSampleUploads(uploadDir);
+    const missing = path.join(root, "missing-disk", "backups");
+
+    await expect(
+      backupUploads({
+        uploadDir,
+        backupDir: missing,
+        requireExistingBackupDir: true,
+      })
+    ).rejects.toThrow(`Backup folder was not found: ${path.resolve(missing)}`);
+    expect(await fs.readdir(root)).not.toContain("missing-disk");
+
+    const result = await backupUploads({
+      uploadDir,
+      backupDir,
+      requireExistingBackupDir: true,
+      now: new Date(2026, 11, 14, 16, 0, 0),
+    });
+    expect(path.basename(result.zipPath)).toBe("uploads-2026-12-14_16-00-00.zip");
+    expect(result.zipPath.startsWith(`${await fs.realpath(backupDir)}${path.sep}`)).toBe(true);
+  });
+
+  it("accepts an existing folder outside uploads and rejects unsafe paths", async () => {
+    const { uploadDir, backupDir } = await createTempDirs();
+    await fs.writeFile(path.join(path.dirname(uploadDir), "not-a-folder.txt"), "file");
+    const nested = path.join(uploadDir, "nested");
+    await fs.mkdir(nested);
+
+    const saved = await resolveExistingBackupDirectory(backupDir, uploadDir);
+    expect(saved).toBe(await fs.realpath(backupDir));
+
+    await expect(resolveExistingBackupDirectory("backups", uploadDir)).rejects.toThrow(
+      /full path/
+    );
+    await expect(
+      resolveExistingBackupDirectory(path.join(path.dirname(uploadDir), "absent"), uploadDir)
+    ).rejects.toThrow(/Backup folder was not found/);
+    await expect(
+      resolveExistingBackupDirectory(path.join(path.dirname(uploadDir), "not-a-folder.txt"), uploadDir)
+    ).rejects.toThrow(/not a folder/);
+    await expect(resolveExistingBackupDirectory(nested, uploadDir)).rejects.toThrow(
+      /outside the upload directory/
+    );
+
+    await fs.chmod(backupDir, 0o555);
+    try {
+      await expect(resolveExistingBackupDirectory(backupDir, uploadDir)).rejects.toThrow(
+        /Unable to write to the backup folder/
+      );
+    } finally {
+      await fs.chmod(backupDir, 0o755);
+    }
   });
 });
 
