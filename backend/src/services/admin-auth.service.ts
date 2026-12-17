@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { USER_ROLES } from "@saptakoshi/shared";
 import { comparePassword } from "../auth/password";
-import { signToken } from "../auth/jwt";
+import { getSessionExpiry, signToken } from "../auth/jwt";
 import * as userRepository from "../repositories/user.repository";
+import * as userSessionRepository from "../repositories/user-session.repository";
 
 export class AuthError extends Error {
   constructor(message: string) {
@@ -55,11 +57,19 @@ export async function login(
     );
   }
 
+  const sessionId = randomUUID();
+  await userSessionRepository.createUserSession({
+    id: sessionId,
+    userId: user.id,
+    expiresAt: getSessionExpiry(),
+  });
+
   const token = signToken({
     sub: user.id,
     email: user.email,
     role: user.role,
     branchId: user.branch_id,
+    sid: sessionId,
   });
 
   return {
@@ -76,4 +86,30 @@ export async function login(
       mustResetPassword: user.must_reset_password,
     },
   };
+}
+
+export function signOutDescription(
+  role: string,
+  reason: "idle" | "manual" = "manual"
+): string {
+  const portal = role === USER_ROLES.ADMIN ? "admin portal" : "staff portal";
+
+  if (reason === "idle") {
+    return `Signed out of the ${portal} after inactivity`;
+  }
+
+  return `Signed out of the ${portal}`;
+}
+
+export async function logout(
+  sessionId: string,
+  userId: number
+): Promise<"revoked" | "already_revoked"> {
+  const result = await userSessionRepository.revokeUserSession(sessionId, userId);
+
+  if (result === "missing") {
+    throw new AuthError("Session is no longer valid");
+  }
+
+  return result;
 }

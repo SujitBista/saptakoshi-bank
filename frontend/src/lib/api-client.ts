@@ -10,6 +10,23 @@ export function getApiBaseUrl(): string {
   return normalizeBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 }
 
+type UnauthorizedHandler = () => void;
+
+const unauthorizedHandlers = new Set<UnauthorizedHandler>();
+
+export function subscribeUnauthorized(handler: UnauthorizedHandler): () => void {
+  unauthorizedHandlers.add(handler);
+  return () => {
+    unauthorizedHandlers.delete(handler);
+  };
+}
+
+function notifyUnauthorized(): void {
+  for (const handler of unauthorizedHandlers) {
+    handler();
+  }
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -49,6 +66,10 @@ export async function apiClient<T>(
     | null;
 
   if (!response.ok) {
+    if (response.status === 401 && token) {
+      notifyUnauthorized();
+    }
+
     const message =
       data && typeof data === "object" && "error" in data && data.error
         ? data.error

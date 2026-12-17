@@ -7,6 +7,8 @@ import {
 import {
   AuthError,
   login as adminLogin,
+  logout as endSession,
+  signOutDescription,
 } from "../services/admin-auth.service";
 import { recordUserActivity } from "../services/user-activity.service";
 
@@ -40,6 +42,39 @@ export async function login(req: Request, res: Response): Promise<void> {
 
     res.status(500).json({ error: "Login failed" });
   }
+}
+
+export async function logout(req: Request, res: Response): Promise<void> {
+  if (!req.user?.sessionId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  try {
+    const result = await endSession(req.user.sessionId, req.user.id);
+
+    if (result === "revoked") {
+      const reason = req.body?.reason === "idle" ? "idle" : "manual";
+      void recordUserActivity({
+        userId: req.user.id,
+        action: "SIGNED_OUT",
+        description: signOutDescription(req.user.role, reason),
+      });
+    }
+
+    res.json({ ok: true });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    res.status(500).json({ error: "Logout failed" });
+  }
+}
+
+export async function session(_req: Request, res: Response): Promise<void> {
+  res.json({ ok: true });
 }
 
 export async function resetOwnPassword(req: Request, res: Response): Promise<void> {

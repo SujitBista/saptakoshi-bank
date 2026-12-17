@@ -43,6 +43,7 @@ const ACTION_BADGE_VARIANTS: Record<
   "success" | "warning" | "danger" | "neutral" | "info"
 > = {
   SIGNED_IN: "info",
+  SIGNED_OUT: "neutral",
   UPLOADED_DOCUMENT: "neutral",
   APPROVED_DOCUMENT: "success",
   REJECTED_DOCUMENT: "danger",

@@ -445,7 +445,7 @@ export async function changeOwnPassword(
 
   const passwordMatches = await comparePassword(currentPassword, existing.password_hash);
   if (!passwordMatches) {
-    throw new UserError("Current password is incorrect", 401);
+    throw new UserError("Current password is incorrect", 400);
   }
 
   const passwordHash = await hashPassword(newPassword);

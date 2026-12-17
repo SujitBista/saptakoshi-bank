@@ -1,8 +1,11 @@
 import type { AuthUser } from "@saptakoshi/shared";
 import { USER_ROLES, normalizeUserRole } from "@saptakoshi/shared";
 
-const TOKEN_KEY = "saptakoshi_token";
+export const AUTH_TOKEN_STORAGE_KEY = "saptakoshi_token";
+const TOKEN_KEY = AUTH_TOKEN_STORAGE_KEY;
 const USER_KEY = "saptakoshi_user";
+const LAST_ACTIVITY_KEY = "saptakoshi_last_activity";
+const IDLE_LOGOUT_KEY = "saptakoshi_idle_logout";
 const LEGACY_TOKEN_KEY = "saptakoshi_admin_token";
 const LEGACY_USER_KEY = "saptakoshi_admin_user";
 
@@ -25,6 +28,7 @@ function migrateLegacyStorage(): void {
 export function saveToken(token: string): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(TOKEN_KEY, token);
+  recordSessionActivity();
 }
 
 export function getToken(): string | null {
@@ -37,8 +41,43 @@ export function removeToken(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  localStorage.removeItem(LAST_ACTIVITY_KEY);
   localStorage.removeItem(LEGACY_TOKEN_KEY);
   localStorage.removeItem(LEGACY_USER_KEY);
+}
+
+export function recordSessionActivity(): void {
+  if (typeof window === "undefined") return;
+
+  const now = Date.now();
+  const current = Number(localStorage.getItem(LAST_ACTIVITY_KEY));
+  if (Number.isFinite(current) && now - current < 5_000) return;
+
+  localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+}
+
+export function getSessionIdleMs(): number {
+  if (typeof window === "undefined") return 0;
+
+  const lastActivity = Number(localStorage.getItem(LAST_ACTIVITY_KEY));
+  if (!Number.isFinite(lastActivity)) return 0;
+
+  return Math.max(0, Date.now() - lastActivity);
+}
+
+export function markIdleLogout(): void {
+  if (typeof window === "undefined") return;
+  sessionStorage.setItem(IDLE_LOGOUT_KEY, "1");
+}
+
+export function hasIdleLogout(): boolean {
+  if (typeof window === "undefined") return false;
+  return sessionStorage.getItem(IDLE_LOGOUT_KEY) === "1";
+}
+
+export function clearIdleLogout(): void {
+  if (typeof window === "undefined") return;
+  sessionStorage.removeItem(IDLE_LOGOUT_KEY);
 }
 
 export function isAuthenticated(): boolean {

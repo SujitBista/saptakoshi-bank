@@ -2,6 +2,7 @@ import { query } from "../config/database";
 
 export const USER_ACTIVITY_ACTIONS = [
   "SIGNED_IN",
+  "SIGNED_OUT",
   "UPLOADED_DOCUMENT",
   "APPROVED_DOCUMENT",
   "REJECTED_DOCUMENT",
