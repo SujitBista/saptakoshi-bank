@@ -20,9 +20,6 @@ backupUploadsFromSavedDestination()
 
 async function backupUploadsFromSavedDestination() {
   const target = await readSavedTarget();
-  if (!target) {
-    return backupUploads();
-  }
   if (target.kind === "local") {
     return backupUploads({
       backupDir: target.destinationPath,
@@ -56,10 +53,16 @@ async function backupUploadsFromSavedDestination() {
 
 async function readSavedTarget() {
   try {
-    return await getBackupTarget();
+    const target = await getBackupTarget();
+    if (!target) {
+      throw new Error("Save a backup destination before creating a backup.");
+    }
+    return target;
   } catch (error) {
     if (isUndefinedTable(error)) {
-      return null;
+      throw new Error(
+        "Backup settings table is missing. Run database migrations and try again."
+      );
     }
     throw error;
   }
