@@ -31,6 +31,39 @@ describe("user-activity.service", () => {
       userId: 4,
       action: "SIGNED_IN",
       description: "Signed in to the staff portal",
+      ipAddress: null,
+    });
+  });
+
+  it("stores the IP address of a sign-in", async () => {
+    await recordUserActivity({
+      userId: 4,
+      action: "SIGNED_IN",
+      description: "Signed in to the staff portal",
+      ipAddress: "::ffff:203.0.113.10",
+    });
+
+    expect(userActivityRepository.insertUserActivity).toHaveBeenCalledWith({
+      userId: 4,
+      action: "SIGNED_IN",
+      description: "Signed in to the staff portal",
+      ipAddress: "203.0.113.10",
+    });
+  });
+
+  it("drops an invalid IP address instead of failing the activity", async () => {
+    await recordUserActivity({
+      userId: 4,
+      action: "SIGNED_IN",
+      description: "Signed in to the staff portal",
+      ipAddress: "not-an-ip",
+    });
+
+    expect(userActivityRepository.insertUserActivity).toHaveBeenCalledWith({
+      userId: 4,
+      action: "SIGNED_IN",
+      description: "Signed in to the staff portal",
+      ipAddress: null,
     });
   });
 
@@ -60,6 +93,7 @@ describe("user-activity.service", () => {
         branch_name: "Biratnagar Main Branch",
         action: "UPLOADED_DOCUMENT",
         description: "Uploaded an account opening document for Sita Rai",
+        ip_address: null,
         created_at: new Date("2026-12-15T05:30:00.000Z"),
       },
     ]);
@@ -89,6 +123,7 @@ describe("user-activity.service", () => {
           branchName: "Biratnagar Main Branch",
           action: "UPLOADED_DOCUMENT",
           description: "Uploaded an account opening document for Sita Rai",
+          ipAddress: null,
           createdAt: "2026-12-15T05:30:00.000Z",
         },
       ],

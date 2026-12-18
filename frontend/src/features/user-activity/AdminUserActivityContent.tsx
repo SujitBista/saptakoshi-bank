@@ -198,13 +198,13 @@ export function AdminUserActivityContent() {
         <Card className="mb-6">
           <CardHeader
             title="Search"
-            description="Find activity by staff name, email, or description"
+            description="Find activity by staff name, email, description, or IP address"
           />
           <CardContent>
             <div className="grid gap-4 md:grid-cols-[1fr_16rem_auto]">
               <Input
                 label="Search"
-                placeholder="Name, email, or what they did"
+                placeholder="Name, email, description, or IP"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
@@ -275,6 +275,7 @@ export function AdminUserActivityContent() {
                       <TableRow>
                         <TableHeaderCell>When</TableHeaderCell>
                         <TableHeaderCell>Staff</TableHeaderCell>
+                        <TableHeaderCell>IP address</TableHeaderCell>
                         <TableHeaderCell>Action</TableHeaderCell>
                         <TableHeaderCell>Details</TableHeaderCell>
                       </TableRow>
@@ -292,6 +293,9 @@ export function AdminUserActivityContent() {
                             <p className="text-xs text-brand-black-50">
                               {roleLabel(activity.role)} · {branchLabel(activity)}
                             </p>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {activity.ipAddress ?? "—"}
                           </TableCell>
                           <TableCell>
                             <Badge
@@ -325,6 +329,10 @@ export function AdminUserActivityContent() {
                     >
                       <DataListCardField label="Role" value={roleLabel(activity.role)} />
                       <DataListCardField label="Branch" value={branchLabel(activity)} />
+                      <DataListCardField
+                        label="IP address"
+                        value={activity.ipAddress ?? "—"}
+                      />
                       <DataListCardField label="Details" value={activity.description} />
                     </DataListCard>
                   ))}

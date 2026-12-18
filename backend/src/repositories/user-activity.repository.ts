@@ -26,6 +26,7 @@ export interface UserActivityRow {
   branch_name: string | null;
   action: string;
   description: string;
+  ip_address: string | null;
   created_at: Date;
 }
 
@@ -60,6 +61,7 @@ const ACTIVITY_SELECT = `
   b.branch_name,
   a.action,
   a.description,
+  a.ip_address,
   a.created_at
 `;
 
@@ -71,7 +73,7 @@ function buildFilterClause(filters: UserActivityFilters): FilterClause {
     params.push(`%${filters.search.trim()}%`);
     const placeholder = `$${params.length}`;
     conditions.push(
-      `(u.full_name ILIKE ${placeholder} OR u.email ILIKE ${placeholder} OR a.description ILIKE ${placeholder})`
+      `(u.full_name ILIKE ${placeholder} OR u.email ILIKE ${placeholder} OR a.description ILIKE ${placeholder} OR a.ip_address ILIKE ${placeholder})`
     );
   }
 
@@ -90,13 +92,14 @@ export async function insertUserActivity(input: {
   userId: number;
   action: UserActivityAction;
   description: string;
+  ipAddress: string | null;
 }): Promise<void> {
   await query(
     `
-      INSERT INTO user_activities (user_id, action, description)
-      VALUES ($1, $2, $3)
+      INSERT INTO user_activities (user_id, action, description, ip_address)
+      VALUES ($1, $2, $3, $4)
     `,
-    [input.userId, input.action, input.description]
+    [input.userId, input.action, input.description, input.ipAddress]
   );
 }
 

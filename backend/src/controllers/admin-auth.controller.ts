@@ -10,6 +10,7 @@ import {
   logout as endSession,
   signOutDescription,
 } from "../services/admin-auth.service";
+import { clientIpAddress } from "../http/client-ip";
 import { recordUserActivity } from "../services/user-activity.service";
 
 export async function login(req: Request, res: Response): Promise<void> {
@@ -32,6 +33,7 @@ export async function login(req: Request, res: Response): Promise<void> {
         result.user.role === USER_ROLES.ADMIN
           ? "Signed in to the admin portal"
           : "Signed in to the staff portal",
+      ipAddress: clientIpAddress(req),
     });
     res.json(result);
   } catch (error) {

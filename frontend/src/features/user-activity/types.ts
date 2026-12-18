@@ -8,6 +8,7 @@ export interface UserActivity {
   branchName: string | null;
   action: string;
   description: string;
+  ipAddress: string | null;
   createdAt: string;
 }
 

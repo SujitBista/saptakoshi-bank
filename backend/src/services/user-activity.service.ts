@@ -1,3 +1,4 @@
+import { normalizeIpAddress } from "../http/client-ip";
 import {
   USER_ACTIVITY_ACTIONS,
   type UserActivityAction,
@@ -18,6 +19,7 @@ export interface RecordUserActivityInput {
   userId: number;
   action: UserActivityAction;
   description: string;
+  ipAddress?: string | null;
 }
 
 export interface UserActivityDto {
@@ -30,6 +32,7 @@ export interface UserActivityDto {
   branchName: string | null;
   action: string;
   description: string;
+  ipAddress: string | null;
   createdAt: string;
 }
 
@@ -64,6 +67,7 @@ export async function recordUserActivity(
       userId: input.userId,
       action: input.action,
       description,
+      ipAddress: normalizeIpAddress(input.ipAddress),
     });
   } catch (error) {
     console.error("Unable to record user activity:", error);
@@ -106,6 +110,7 @@ export async function listUserActivities(filters: {
       branchName: row.branch_name,
       action: row.action,
       description: row.description,
+      ipAddress: row.ip_address,
       createdAt: row.created_at.toISOString(),
     })),
     page: filters.page,
