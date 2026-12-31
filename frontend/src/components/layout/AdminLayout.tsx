@@ -28,6 +28,7 @@ const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
       { href: "/admin/branches", label: "Branches" },
       { href: "/admin/users", label: "Users" },
       { href: "/admin/user-activity", label: "User Activity" },
+      { href: "/admin/daily-cash-denominations", label: "Cash Denomination Report" },
       { href: "/admin/document-review", label: "Document Review" },
       { href: "/admin/product-papers", label: "Product Papers" },
       { href: "/admin/policies", label: "Policies" },

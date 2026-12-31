@@ -393,13 +393,13 @@ export async function createDailyCashDenomination(
   const existing = await query<{ id: number }>(
     `SELECT id
      FROM daily_cash_denominations
-     WHERE branch_id = $1 AND denomination_date = $2`,
-    [branchId, denominationDate]
+     WHERE teller_id = $1 AND denomination_date = $2`,
+    [currentUser.id, denominationDate]
   );
 
   if (existing[0]) {
     throw new DailyCashDenominationError(
-      "A denomination record already exists for this branch and date",
+      "A denomination record already exists for this teller and date",
       409
     );
   }
@@ -483,7 +483,7 @@ export async function createDailyCashDenomination(
       error.code === "23505"
     ) {
       throw new DailyCashDenominationError(
-        "A denomination record already exists for this branch and date",
+        "A denomination record already exists for this teller and date",
         409
       );
     }
@@ -560,15 +560,15 @@ export async function updateDailyCashDenomination(
   const duplicateRows = await query<{ id: number }>(
     `SELECT id
      FROM daily_cash_denominations
-     WHERE branch_id = $1
+     WHERE teller_id = $1
        AND denomination_date = $2
        AND id <> $3`,
-    [existingRecord.branch_id, denominationDate, payload.id]
+    [currentUser.id, denominationDate, payload.id]
   );
 
   if (duplicateRows[0]) {
     throw new DailyCashDenominationError(
-      "A denomination record already exists for this branch and date",
+      "A denomination record already exists for this teller and date",
       409
     );
   }
@@ -651,7 +651,7 @@ export async function updateDailyCashDenomination(
       error.code === "23505"
     ) {
       throw new DailyCashDenominationError(
-        "A denomination record already exists for this branch and date",
+        "A denomination record already exists for this teller and date",
         409
       );
     }
@@ -672,4 +672,413 @@ export async function deleteDailyCashDenomination(filters: {
      WHERE id = $1 AND teller_id = $2`,
     [filters.id, currentUser.id]
   );
+}
+
+export const DAILY_CASH_DENOMINATION_REPORT_STATUSES = {
+  SUBMITTED: "SUBMITTED",
+  NOT_SUBMITTED: "NOT_SUBMITTED",
+} as const;
+
+export type DailyCashDenominationReportStatus =
+  (typeof DAILY_CASH_DENOMINATION_REPORT_STATUSES)[keyof typeof DAILY_CASH_DENOMINATION_REPORT_STATUSES];
+
+export interface DailyCashDenominationReportItemDto {
+  branchId: number;
+  branchCode: string;
+  branchName: string;
+  status: DailyCashDenominationReportStatus;
+  denominationId: number | null;
+  tellerId: number | null;
+  tellerName: string | null;
+  submittedAt: string | null;
+  totalAmount: number | null;
+}
+
+export interface DailyCashDenominationReportSummaryDto {
+  branchCount: number;
+  submittedBranchCount: number;
+  notSubmittedBranchCount: number;
+  submissionCount: number;
+  totalCashAmount: number;
+}
+
+export interface DailyCashDenominationReportResult {
+  data: DailyCashDenominationReportItemDto[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  date: string;
+  summary: DailyCashDenominationReportSummaryDto;
+}
+
+export interface DailyCashDenominationAdminDetailDto extends DailyCashDenominationDto {
+  branchCode: string;
+  branchName: string;
+  tellerName: string;
+}
+
+interface DailyCashDenominationReportRow {
+  branch_id: number;
+  branch_code: string;
+  branch_name: string;
+  status: DailyCashDenominationReportStatus;
+  denomination_id: number | null;
+  teller_id: number | null;
+  teller_name: string | null;
+  submitted_at: Date | null;
+  total_amount: string | number | null;
+}
+
+interface DailyCashDenominationAdminDetailRow extends DailyCashDenominationRow {
+  branch_code: string;
+  branch_name: string;
+  teller_name: string;
+}
+
+interface DailyCashDenominationReportFilters {
+  authenticatedUser: AuthenticatedUser;
+  date?: unknown;
+  branchId?: unknown;
+  tellerId?: unknown;
+  status?: unknown;
+  page?: number;
+  limit?: number;
+}
+
+function getKathmanduDateString(value: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kathmandu",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(value);
+}
+
+function parseOptionalPositiveInt(value: unknown, label: string): number | undefined {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+
+  const parsed = typeof value === "number" ? value : Number(String(value).trim());
+
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new DailyCashDenominationError(`${label} is invalid`);
+  }
+
+  return parsed;
+}
+
+function parseReportStatus(
+  value: unknown
+): DailyCashDenominationReportStatus | undefined {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+
+  if (typeof value !== "string") {
+    throw new DailyCashDenominationError("Submission status is invalid");
+  }
+
+  const normalized = value.trim().toUpperCase();
+
+  if (
+    normalized !== DAILY_CASH_DENOMINATION_REPORT_STATUSES.SUBMITTED &&
+    normalized !== DAILY_CASH_DENOMINATION_REPORT_STATUSES.NOT_SUBMITTED
+  ) {
+    throw new DailyCashDenominationError("Submission status is invalid");
+  }
+
+  return normalized;
+}
+
+function parseReportDate(value: unknown): string {
+  if (value === undefined || value === null || value === "") {
+    return getKathmanduDateString();
+  }
+
+  return parseDenominationDate(value);
+}
+
+async function getActiveAdmin(
+  authenticatedUser: AuthenticatedUser
+): Promise<userRepository.UserWithBranchRow> {
+  const currentUser = await userRepository.findById(authenticatedUser.id);
+
+  if (!currentUser) {
+    throw new DailyCashDenominationError("Unauthorized", 401);
+  }
+
+  if (!currentUser.is_active) {
+    throw new DailyCashDenominationError("Account is inactive", 403);
+  }
+
+  if (currentUser.role !== USER_ROLES.ADMIN) {
+    throw new DailyCashDenominationError("Forbidden", 403);
+  }
+
+  return currentUser;
+}
+
+function toReportItemDto(
+  row: DailyCashDenominationReportRow
+): DailyCashDenominationReportItemDto {
+  return {
+    branchId: row.branch_id,
+    branchCode: row.branch_code,
+    branchName: row.branch_name,
+    status: row.status,
+    denominationId: row.denomination_id,
+    tellerId: row.teller_id,
+    tellerName: row.teller_name,
+    submittedAt: row.submitted_at ? row.submitted_at.toISOString() : null,
+    totalAmount: row.total_amount === null ? null : Number(row.total_amount),
+  };
+}
+
+function toAdminDetailDto(
+  row: DailyCashDenominationAdminDetailRow
+): DailyCashDenominationAdminDetailDto {
+  return {
+    ...toDto(row),
+    branchCode: row.branch_code,
+    branchName: row.branch_name,
+    tellerName: row.teller_name,
+  };
+}
+
+function buildReportRowsQuery(filters: {
+  date: string;
+  branchId?: number;
+  tellerId?: number;
+  status?: DailyCashDenominationReportStatus;
+}): { sql: string; params: unknown[] } {
+  const params: unknown[] = [filters.date];
+  const branchConditions: string[] = ["b.is_active = TRUE"];
+
+  if (filters.branchId !== undefined) {
+    params.push(filters.branchId);
+    branchConditions.push(`b.id = $${params.length}`);
+  }
+
+  const branchWhere = branchConditions.join(" AND ");
+  const includeSubmitted =
+    filters.status !== DAILY_CASH_DENOMINATION_REPORT_STATUSES.NOT_SUBMITTED;
+  const includeUnsubmitted =
+    filters.status !== DAILY_CASH_DENOMINATION_REPORT_STATUSES.SUBMITTED;
+
+  let submittedTellerFilter = "";
+  if (includeSubmitted && filters.tellerId !== undefined) {
+    params.push(filters.tellerId);
+    submittedTellerFilter = `AND d.teller_id = $${params.length}`;
+  }
+
+  let unsubmittedCondition = `AND NOT EXISTS (
+          SELECT 1
+          FROM daily_cash_denominations d
+          WHERE d.branch_id = b.id
+            AND d.denomination_date = $1
+        )`;
+
+  if (includeUnsubmitted && filters.tellerId !== undefined) {
+    params.push(filters.tellerId);
+    const tellerParam = `$${params.length}`;
+    unsubmittedCondition = `AND EXISTS (
+            SELECT 1
+            FROM users t
+            WHERE t.id = ${tellerParam}
+              AND t.branch_id = b.id
+          )
+          AND NOT EXISTS (
+            SELECT 1
+            FROM daily_cash_denominations teller_submission
+            WHERE teller_submission.teller_id = ${tellerParam}
+              AND teller_submission.denomination_date = $1
+          )`;
+  }
+
+  const parts: string[] = [];
+
+  if (includeSubmitted) {
+    parts.push(`
+      SELECT
+        b.id AS branch_id,
+        b.branch_code,
+        b.branch_name,
+        'SUBMITTED'::text AS status,
+        d.id AS denomination_id,
+        d.teller_id,
+        u.full_name AS teller_name,
+        d.created_at AS submitted_at,
+        d.total_amount
+      FROM branches b
+      INNER JOIN daily_cash_denominations d
+        ON d.branch_id = b.id
+       AND d.denomination_date = $1
+      INNER JOIN users u ON u.id = d.teller_id
+      WHERE ${branchWhere}
+        ${submittedTellerFilter}
+    `);
+  }
+
+  if (includeUnsubmitted) {
+    parts.push(`
+      SELECT
+        b.id AS branch_id,
+        b.branch_code,
+        b.branch_name,
+        'NOT_SUBMITTED'::text AS status,
+        NULL::integer AS denomination_id,
+        NULL::integer AS teller_id,
+        NULL::text AS teller_name,
+        NULL::timestamptz AS submitted_at,
+        NULL::bigint AS total_amount
+      FROM branches b
+      WHERE ${branchWhere}
+        ${unsubmittedCondition}
+    `);
+  }
+
+  return {
+    sql: parts.join(" UNION ALL "),
+    params,
+  };
+}
+
+export async function listDailyCashDenominationReport(
+  filters: DailyCashDenominationReportFilters
+): Promise<DailyCashDenominationReportResult> {
+  await getActiveAdmin(filters.authenticatedUser);
+
+  const date = parseReportDate(filters.date);
+  const branchId = parseOptionalPositiveInt(filters.branchId, "Branch");
+  const tellerId = parseOptionalPositiveInt(filters.tellerId, "Teller");
+  const status = parseReportStatus(filters.status);
+  const page = filters.page ?? DEFAULT_DAILY_CASH_DENOMINATION_PAGE;
+  const limit = filters.limit ?? DEFAULT_DAILY_CASH_DENOMINATION_PAGE_SIZE;
+  const offset = (page - 1) * limit;
+
+  const reportQuery = buildReportRowsQuery({ date, branchId, tellerId, status });
+  const countParams = [...reportQuery.params];
+  const listParams = [...reportQuery.params, limit, offset];
+
+  const summaryBranchParams: unknown[] = [];
+  let summaryBranchWhere = "WHERE b.is_active = TRUE";
+  if (branchId !== undefined) {
+    summaryBranchParams.push(branchId);
+    summaryBranchWhere += ` AND b.id = $${summaryBranchParams.length}`;
+  }
+
+  const summarySubmissionParams: unknown[] = [date];
+  let summarySubmissionWhere =
+    "WHERE b.is_active = TRUE AND d.denomination_date = $1";
+  if (branchId !== undefined) {
+    summarySubmissionParams.push(branchId);
+    summarySubmissionWhere += ` AND b.id = $${summarySubmissionParams.length}`;
+  }
+
+  const [countRows, rows, branchCountRows, submissionSummaryRows] = await Promise.all([
+    query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count
+       FROM (${reportQuery.sql}) report_rows`,
+      countParams
+    ),
+    query<DailyCashDenominationReportRow>(
+      `SELECT *
+       FROM (${reportQuery.sql}) report_rows
+       ORDER BY branch_code ASC, status DESC, teller_name ASC NULLS LAST, denomination_id ASC NULLS LAST
+       LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
+      listParams
+    ),
+    query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count
+       FROM branches b
+       ${summaryBranchWhere}`,
+      summaryBranchParams
+    ),
+    query<{
+      submitted_branch_count: string;
+      submission_count: string;
+      total_cash_amount: string | number | null;
+    }>(
+      `SELECT
+         COUNT(DISTINCT d.branch_id)::text AS submitted_branch_count,
+         COUNT(*)::text AS submission_count,
+         COALESCE(SUM(d.total_amount), 0) AS total_cash_amount
+       FROM daily_cash_denominations d
+       INNER JOIN branches b ON b.id = d.branch_id
+       ${summarySubmissionWhere}`,
+      summarySubmissionParams
+    ),
+  ]);
+
+  const total = Number(countRows[0]?.count ?? 0);
+  const branchCount = Number(branchCountRows[0]?.count ?? 0);
+  const submittedBranchCount = Number(
+    submissionSummaryRows[0]?.submitted_branch_count ?? 0
+  );
+
+  return {
+    data: rows.map(toReportItemDto),
+    page,
+    limit,
+    total,
+    totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    date,
+    summary: {
+      branchCount,
+      submittedBranchCount,
+      notSubmittedBranchCount: Math.max(branchCount - submittedBranchCount, 0),
+      submissionCount: Number(submissionSummaryRows[0]?.submission_count ?? 0),
+      totalCashAmount: Number(submissionSummaryRows[0]?.total_cash_amount ?? 0),
+    },
+  };
+}
+
+export async function getDailyCashDenominationReportById(filters: {
+  authenticatedUser: AuthenticatedUser;
+  id: number;
+}): Promise<DailyCashDenominationAdminDetailDto> {
+  await getActiveAdmin(filters.authenticatedUser);
+
+  const rows = await query<DailyCashDenominationAdminDetailRow>(
+    `SELECT
+       d.id,
+       d.branch_id,
+       d.teller_id,
+       d.denomination_date,
+       d.thousand_count,
+       d.five_hundred_count,
+       d.one_hundred_count,
+       d.fifty_count,
+       d.twenty_count,
+       d.ten_count,
+       d.five_count,
+       d.two_count,
+       d.one_count,
+       d.coin_10_count,
+       d.coin_5_count,
+       d.coin_2_count,
+       d.coin_1_count,
+       d.total_amount,
+       d.notes,
+       d.created_at,
+       d.updated_at,
+       b.branch_code,
+       b.branch_name,
+       u.full_name AS teller_name
+     FROM daily_cash_denominations d
+     INNER JOIN branches b ON b.id = d.branch_id
+     INNER JOIN users u ON u.id = d.teller_id
+     WHERE d.id = $1`,
+    [filters.id]
+  );
+
+  const row = rows[0];
+
+  if (!row) {
+    throw new DailyCashDenominationError("Denomination record not found", 404);
+  }
+
+  return toAdminDetailDto(row);
 }

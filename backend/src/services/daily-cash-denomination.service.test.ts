@@ -118,7 +118,7 @@ describe("createDailyCashDenomination", () => {
     expect(query).toHaveBeenNthCalledWith(
       1,
       expect.stringContaining("FROM daily_cash_denominations"),
-      [3, "2026-07-07"]
+      [9, "2026-07-07"]
     );
     expect(query).toHaveBeenNthCalledWith(
       2,
@@ -151,7 +151,7 @@ describe("createDailyCashDenomination", () => {
     );
   });
 
-  it("rejects duplicate branch submissions for the same date", async () => {
+  it("rejects duplicate teller submissions for the same date", async () => {
     vi.mocked(query).mockResolvedValueOnce([{ id: 11 }]);
 
     await expect(
@@ -166,7 +166,7 @@ describe("createDailyCashDenomination", () => {
       })
     ).rejects.toEqual(
       expect.objectContaining({
-        message: "A denomination record already exists for this branch and date",
+        message: "A denomination record already exists for this teller and date",
         statusCode: 409,
       })
     );
@@ -422,7 +422,7 @@ describe("updateDailyCashDenomination", () => {
     expect(query).toHaveBeenNthCalledWith(
       2,
       expect.stringContaining("AND id <> $3"),
-      [3, "2026-07-08", 11]
+      [9, "2026-07-08", 11]
     );
     expect(query).toHaveBeenNthCalledWith(
       3,
@@ -433,7 +433,7 @@ describe("updateDailyCashDenomination", () => {
     expect(result.denominationDate).toBe("2026-07-08");
   });
 
-  it("rejects updates when another record already exists for the branch and date", async () => {
+  it("rejects updates when another record already exists for the teller and date", async () => {
     vi.mocked(query)
       .mockResolvedValueOnce([
         {
@@ -475,7 +475,7 @@ describe("updateDailyCashDenomination", () => {
       })
     ).rejects.toEqual(
       expect.objectContaining({
-        message: "A denomination record already exists for this branch and date",
+        message: "A denomination record already exists for this teller and date",
         statusCode: 409,
       })
     );

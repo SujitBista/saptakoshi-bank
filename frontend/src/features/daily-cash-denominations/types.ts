@@ -85,3 +85,58 @@ export interface DailyCashDenominationSearchFilters {
   page?: number;
   limit?: number;
 }
+
+export const DAILY_CASH_DENOMINATION_REPORT_STATUSES = {
+  SUBMITTED: "SUBMITTED",
+  NOT_SUBMITTED: "NOT_SUBMITTED",
+} as const;
+
+export type DailyCashDenominationReportStatus =
+  (typeof DAILY_CASH_DENOMINATION_REPORT_STATUSES)[keyof typeof DAILY_CASH_DENOMINATION_REPORT_STATUSES];
+
+export interface DailyCashDenominationReportItem {
+  branchId: number;
+  branchCode: string;
+  branchName: string;
+  status: DailyCashDenominationReportStatus;
+  denominationId: number | null;
+  tellerId: number | null;
+  tellerName: string | null;
+  submittedAt: string | null;
+  totalAmount: number | null;
+}
+
+export interface DailyCashDenominationReportSummary {
+  branchCount: number;
+  submittedBranchCount: number;
+  notSubmittedBranchCount: number;
+  submissionCount: number;
+  totalCashAmount: number;
+}
+
+export interface DailyCashDenominationReportResponse {
+  data: DailyCashDenominationReportItem[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  date: string;
+  summary: DailyCashDenominationReportSummary;
+}
+
+export interface DailyCashDenominationReportFilters {
+  date?: string;
+  branchId?: number;
+  tellerId?: number;
+  status?: DailyCashDenominationReportStatus | "";
+  page?: number;
+  limit?: number;
+}
+
+export interface DailyCashDenominationAdminDetail extends DailyCashDenomination {
+  branchCode: string;
+  branchName: string;
+  tellerName: string;
+}
+
+export const DEFAULT_DAILY_CASH_DENOMINATION_REPORT_PAGE_SIZE = 25;
