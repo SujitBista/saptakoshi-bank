@@ -14,6 +14,7 @@ export const USER_ACTIVITY_ACTIONS = [
   "REACTIVATED_USER",
   "TRANSFERRED_USER",
   "RESET_PASSWORD",
+  "REQUESTED_PASSWORD_RESET",
 ] as const;
 
 export type UserActivityAction = (typeof USER_ACTIVITY_ACTIONS)[number];

@@ -52,4 +52,5 @@ export const USER_ACTIVITY_ACTIONS = [
   { value: "REACTIVATED_USER", label: "User reactivated" },
   { value: "TRANSFERRED_USER", label: "Branch transfer" },
   { value: "RESET_PASSWORD", label: "Password reset" },
+  { value: "REQUESTED_PASSWORD_RESET", label: "Password reset requested" },
 ] as const;

@@ -69,7 +69,10 @@ export default function AdminLoginPage() {
               </p>
             </div>
 
-            <LoginForm redirectPath="/admin/dashboard" />
+            <LoginForm
+              redirectPath="/admin/dashboard"
+              forgotPasswordPath="/admin/forgot-password"
+            />
 
             <p className="mt-8 text-center text-xs leading-relaxed text-brand-black-50">
               This portal is restricted to authorized Saptakoshi Development

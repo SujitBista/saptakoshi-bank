@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,9 +28,13 @@ import {
 
 type LoginFormProps = {
   redirectPath?: string;
+  forgotPasswordPath?: string;
 };
 
-export function LoginForm({ redirectPath }: LoginFormProps) {
+export function LoginForm({
+  redirectPath,
+  forgotPasswordPath = "/forgot-password",
+}: LoginFormProps) {
   const router = useRouter();
   const [apiError, setApiError] = useState<string | null>(null);
   const [idleNotice, setIdleNotice] = useState(false);
@@ -142,14 +147,24 @@ export function LoginForm({ redirectPath }: LoginFormProps) {
             {...register("email")}
           />
 
-          <Input
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            placeholder="Enter your password"
-            error={errors.password?.message}
-            {...register("password")}
-          />
+          <div className="space-y-2">
+            <Input
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              error={errors.password?.message}
+              {...register("password")}
+            />
+            <div className="flex justify-end">
+              <Link
+                href={forgotPasswordPath}
+                className="text-sm font-semibold text-brand-blue hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+          </div>
 
           <Button type="submit" className="w-full" isLoading={isSubmitting}>
             Login

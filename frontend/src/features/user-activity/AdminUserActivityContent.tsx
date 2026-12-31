@@ -54,6 +54,7 @@ const ACTION_BADGE_VARIANTS: Record<
   REACTIVATED_USER: "success",
   TRANSFERRED_USER: "info",
   RESET_PASSWORD: "warning",
+  REQUESTED_PASSWORD_RESET: "warning",
 };
 
 const ROLE_LABELS: Record<string, string> = {

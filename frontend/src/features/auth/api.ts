@@ -44,3 +44,48 @@ export async function resetOwnPassword(
 
   return response.user;
 }
+
+interface ForgotPasswordResponse {
+  message: string;
+}
+
+interface ResetPasswordTokenStatus {
+  username: string;
+  email: string;
+}
+
+export async function requestPasswordReset(email: string): Promise<string> {
+  const response = await apiClient<ForgotPasswordResponse>(
+    "/api/admin/auth/forgot-password",
+    {
+      method: "POST",
+      body: { email },
+    }
+  );
+
+  return response.message;
+}
+
+export async function fetchPasswordResetTokenStatus(
+  token: string
+): Promise<ResetPasswordTokenStatus> {
+  const params = new URLSearchParams({ token });
+  return apiClient<ResetPasswordTokenStatus>(
+    `/api/admin/auth/reset-password?${params.toString()}`
+  );
+}
+
+export async function resetPasswordWithEmailToken(
+  token: string,
+  password: string
+): Promise<string> {
+  const response = await apiClient<ForgotPasswordResponse>(
+    "/api/admin/auth/reset-password",
+    {
+      method: "POST",
+      body: { token, password },
+    }
+  );
+
+  return response.message;
+}

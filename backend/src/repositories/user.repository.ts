@@ -298,9 +298,10 @@ export async function updateBranchId(
 export async function updatePassword(
   id: number,
   passwordHash: string,
-  mustResetPassword: boolean
+  mustResetPassword: boolean,
+  executor: DbExecutor = { query }
 ): Promise<UserWithBranchRow | null> {
-  const rows = await query<{ id: number }>(
+  const rows = await executor.query<{ id: number }>(
     `UPDATE users
      SET password_hash = $2,
          must_reset_password = $3,
@@ -314,5 +315,5 @@ export async function updatePassword(
     return null;
   }
 
-  return findById(rows[0].id);
+  return findById(rows[0].id, executor);
 }
