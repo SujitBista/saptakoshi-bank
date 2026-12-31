@@ -17,6 +17,7 @@ import {
   createForgotPasswordResetSchema,
   type ForgotPasswordResetFormValues,
 } from "@/features/auth/forgot-password-schema";
+import { loginPathWithEmail } from "@/features/auth/login-email";
 
 type ForgotPasswordResetFormProps = {
   token: string;
@@ -40,6 +41,7 @@ export function ForgotPasswordResetForm({
   const [identity, setIdentity] = useState<{ username?: string; email?: string }>(
     {}
   );
+  const signInHref = loginPathWithEmail(loginPath, identity.email);
 
   const schema = useMemo(
     () => createForgotPasswordResetSchema(() => identity),
@@ -133,7 +135,7 @@ export function ForgotPasswordResetForm({
             </Button>
             <p className="text-center text-sm text-brand-black-75">
               <Link
-                href={loginPath}
+                href={signInHref}
                 className="font-semibold text-brand-blue hover:underline"
               >
                 Back to sign in
@@ -148,7 +150,7 @@ export function ForgotPasswordResetForm({
             >
               <p className="font-medium text-brand-green">{statusMessage}</p>
             </div>
-            <Button href={loginPath} className="w-full">
+            <Button href={signInHref} className="w-full">
               Sign in
             </Button>
           </div>
@@ -188,7 +190,7 @@ export function ForgotPasswordResetForm({
 
             <p className="text-center text-sm text-brand-black-75">
               <Link
-                href={loginPath}
+                href={signInHref}
                 className="font-semibold text-brand-blue hover:underline"
               >
                 Back to sign in

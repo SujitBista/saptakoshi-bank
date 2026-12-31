@@ -25,15 +25,18 @@ import {
   loginSchema,
   type LoginFormValues,
 } from "@/features/auth/login-schema";
+import { loginPathWithEmail } from "@/features/auth/login-email";
 
 type LoginFormProps = {
   redirectPath?: string;
   forgotPasswordPath?: string;
+  defaultEmail?: string;
 };
 
 export function LoginForm({
   redirectPath,
   forgotPasswordPath = "/forgot-password",
+  defaultEmail = "",
 }: LoginFormProps) {
   const router = useRouter();
   const [apiError, setApiError] = useState<string | null>(null);
@@ -43,11 +46,12 @@ export function LoginForm({
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: "",
+      email: defaultEmail,
       password: "",
     },
   });
@@ -160,6 +164,13 @@ export function LoginForm({
               <Link
                 href={forgotPasswordPath}
                 className="text-sm font-semibold text-brand-blue hover:underline"
+                onClick={(event) => {
+                  const email = getValues("email")?.trim() ?? "";
+                  if (!email) return;
+
+                  event.preventDefault();
+                  router.push(loginPathWithEmail(forgotPasswordPath, email));
+                }}
               >
                 Forgot password?
               </Link>

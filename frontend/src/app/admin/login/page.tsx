@@ -1,7 +1,14 @@
 import { AdminBrand } from "@/components/layout/AdminBrand";
 import { LoginForm } from "@/features/auth/LoginForm";
+import { emailFromSearchParam } from "@/features/auth/login-email";
 
-export default function AdminLoginPage() {
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ email?: string | string[] }>;
+}) {
+  const defaultEmail = emailFromSearchParam((await searchParams).email);
+
   return (
     <div className="min-h-screen bg-brand-blue-05">
       <div className="border-b-4 border-brand-green bg-brand-blue">
@@ -72,6 +79,7 @@ export default function AdminLoginPage() {
             <LoginForm
               redirectPath="/admin/dashboard"
               forgotPasswordPath="/admin/forgot-password"
+              defaultEmail={defaultEmail}
             />
 
             <p className="mt-8 text-center text-xs leading-relaxed text-brand-black-50">

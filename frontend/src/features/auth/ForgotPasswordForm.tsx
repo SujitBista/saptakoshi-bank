@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,18 +13,32 @@ import {
   forgotPasswordSchema,
   type ForgotPasswordFormValues,
 } from "@/features/auth/forgot-password-schema";
+import { loginPathWithEmail } from "@/features/auth/login-email";
 
 type ForgotPasswordFormProps = {
   loginPath: string;
   description?: string;
+  defaultEmail?: string;
 };
+
+function isValidEmail(email: string): boolean {
+  return forgotPasswordSchema.safeParse({ email }).success;
+}
 
 export function ForgotPasswordForm({
   loginPath,
   description = "Enter your staff email to receive a reset link",
+  defaultEmail = "",
 }: ForgotPasswordFormProps) {
+  const initialEmail = defaultEmail.trim();
+  const canAutoSend = isValidEmail(initialEmail);
+  const autoSendStarted = useRef(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [submittedEmail, setSubmittedEmail] = useState(
+    canAutoSend ? initialEmail : ""
+  );
+  const [isAutoSending, setIsAutoSending] = useState(canAutoSend);
 
   const {
     register,
@@ -33,16 +47,17 @@ export function ForgotPasswordForm({
   } = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: {
-      email: "",
+      email: initialEmail,
     },
   });
 
-  async function onSubmit(values: ForgotPasswordFormValues) {
+  async function sendResetLink(email: string) {
     setApiError(null);
     setStatusMessage(null);
 
     try {
-      const message = await requestPasswordReset(values.email.trim());
+      const message = await requestPasswordReset(email);
+      setSubmittedEmail(email);
       setStatusMessage(message);
     } catch (error) {
       if (error instanceof ApiError) {
@@ -51,8 +66,25 @@ export function ForgotPasswordForm({
       }
 
       setApiError("Unable to connect to the server. Please try again.");
+    } finally {
+      setIsAutoSending(false);
     }
   }
+
+  async function onSubmit(values: ForgotPasswordFormValues) {
+    await sendResetLink(values.email.trim());
+  }
+
+  useEffect(() => {
+    if (!canAutoSend || autoSendStarted.current) {
+      return;
+    }
+
+    autoSendStarted.current = true;
+    void sendResetLink(initialEmail);
+  }, [canAutoSend, initialEmail]);
+
+  const showEmailForm = !statusMessage && !isAutoSending;
 
   return (
     <Card className="w-full max-w-md overflow-hidden">
@@ -71,6 +103,12 @@ export function ForgotPasswordForm({
             </div>
           ) : null}
 
+          {isAutoSending ? (
+            <div className="flex justify-center py-8">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-blue-25 border-t-brand-blue" />
+            </div>
+          ) : null}
+
           {statusMessage ? (
             <div
               className="rounded-lg border border-brand-green-15 bg-brand-green-05 px-4 py-3 text-sm text-brand-black"
@@ -81,7 +119,9 @@ export function ForgotPasswordForm({
                 If you do not receive an email, contact an administrator.
               </p>
             </div>
-          ) : (
+          ) : null}
+
+          {showEmailForm ? (
             <Input
               label="Email"
               type="email"
@@ -90,17 +130,17 @@ export function ForgotPasswordForm({
               error={errors.email?.message}
               {...register("email")}
             />
-          )}
+          ) : null}
 
-          {statusMessage ? null : (
+          {showEmailForm ? (
             <Button type="submit" className="w-full" isLoading={isSubmitting}>
               Send reset link
             </Button>
-          )}
+          ) : null}
 
           <p className="text-center text-sm text-brand-black-75">
             <Link
-              href={loginPath}
+              href={loginPathWithEmail(loginPath, submittedEmail || initialEmail)}
               className="font-semibold text-brand-blue hover:underline"
             >
               Back to sign in

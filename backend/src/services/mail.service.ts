@@ -14,7 +14,11 @@ export interface PasswordResetEmailInput {
 }
 
 function smtpConfigured(): boolean {
-  return Boolean(process.env.SMTP_HOST?.trim());
+  return Boolean(
+    process.env.SMTP_HOST?.trim() &&
+      process.env.SMTP_USER?.trim() &&
+      process.env.SMTP_PASS?.trim()
+  );
 }
 
 function getAppUrl(): string {

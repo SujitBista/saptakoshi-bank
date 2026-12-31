@@ -1,14 +1,30 @@
 import { AuthPortalLayout } from "@/components/layout/AuthPortalLayout";
 import { ForgotPasswordForm } from "@/features/auth/ForgotPasswordForm";
+import { forgotPasswordSchema } from "@/features/auth/forgot-password-schema";
+import { emailFromSearchParam } from "@/features/auth/login-email";
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ email?: string | string[] }>;
+}) {
+  const defaultEmail = emailFromSearchParam((await searchParams).email);
+  const hasEmail = forgotPasswordSchema.safeParse({ email: defaultEmail }).success;
+  const description = hasEmail
+    ? "Sending a reset link to your email"
+    : "Enter your staff email to receive a reset link";
+
   return (
     <AuthPortalLayout
       portal="staff"
       title="Forgot password"
-      description="Enter your staff email to receive a reset link"
+      description={description}
     >
-      <ForgotPasswordForm loginPath="/login" />
+      <ForgotPasswordForm
+        loginPath="/login"
+        description={description}
+        defaultEmail={defaultEmail}
+      />
     </AuthPortalLayout>
   );
 }
