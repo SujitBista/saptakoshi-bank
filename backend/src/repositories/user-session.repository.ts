@@ -1,4 +1,5 @@
 import { classifySession } from "../auth/session";
+import type { DbExecutor } from "../config/database";
 import { query } from "../config/database";
 
 export async function createUserSession(input: {
@@ -96,4 +97,22 @@ export async function revokeUserSession(
   );
 
   return existing.length > 0 ? "already_revoked" : "missing";
+}
+
+export async function revokeAllUserSessions(
+  userId: number,
+  executor: DbExecutor = { query }
+): Promise<number> {
+  const revoked = await executor.query<{ id: string }>(
+    `
+      UPDATE user_sessions
+      SET revoked_at = NOW()
+      WHERE user_id = $1
+        AND revoked_at IS NULL
+      RETURNING id
+    `,
+    [userId]
+  );
+
+  return revoked.length;
 }

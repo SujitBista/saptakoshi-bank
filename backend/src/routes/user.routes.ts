@@ -2,8 +2,9 @@ import { Router } from "express";
 import {
   getUser,
   getUsers,
+  patchUserDeactivate,
+  patchUserReactivate,
   patchUserResetPassword,
-  patchUserStatus,
   patchUserTransfer,
   postUser,
   putUser,
@@ -18,7 +19,8 @@ router.get("/", getUsers);
 router.post("/", postUser);
 router.get("/:id", getUser);
 router.put("/:id", putUser);
-router.patch("/:id/status", patchUserStatus);
+router.patch("/:id/deactivate", patchUserDeactivate);
+router.patch("/:id/reactivate", patchUserReactivate);
 router.patch("/:id/transfer", patchUserTransfer);
 router.patch("/:id/reset-password", patchUserResetPassword);
 

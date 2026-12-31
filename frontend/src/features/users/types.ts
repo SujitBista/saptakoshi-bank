@@ -53,8 +53,18 @@ export interface UserEditFormValues {
   email: string;
   branchId: string;
   role: "ADMIN" | "MAKER" | "CHECKER" | "TELLER";
-  status: "active" | "inactive";
 }
+
+export const USER_DEACTIVATION_REASONS = [
+  { value: "RESIGNATION", label: "Resignation" },
+  { value: "RETIREMENT", label: "Retirement" },
+  { value: "TERMINATION", label: "Termination" },
+  { value: "SUSPENSION", label: "Suspension" },
+  { value: "OTHER", label: "Other" },
+] as const;
+
+export type UserDeactivationReason =
+  (typeof USER_DEACTIVATION_REASONS)[number]["value"];
 
 export interface BranchOption {
   value: string;

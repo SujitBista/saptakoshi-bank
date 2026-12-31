@@ -4,7 +4,12 @@ import { withTransaction } from "../config/database";
 import * as branchRepository from "../repositories/branch.repository";
 import * as employeeBranchHistoryRepository from "../repositories/employee-branch-history.repository";
 import * as userRepository from "../repositories/user.repository";
-import { transferUserBranch } from "./user.service";
+import * as userSessionRepository from "../repositories/user-session.repository";
+import {
+  deactivateUser,
+  reactivateUser,
+  transferUserBranch,
+} from "./user.service";
 
 vi.mock("../config/database", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../config/database")>();
@@ -16,6 +21,7 @@ vi.mock("../config/database", async (importOriginal) => {
 });
 
 vi.mock("../repositories/user.repository");
+vi.mock("../repositories/user-session.repository");
 vi.mock("../repositories/branch.repository");
 vi.mock("../repositories/employee-branch-history.repository");
 
@@ -231,6 +237,120 @@ describe("transferUserBranch", () => {
     ).rejects.toEqual(
       expect.objectContaining({
         message: "A valid new branch is required",
+      })
+    );
+  });
+});
+
+describe("deactivateUser", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    vi.mocked(withTransaction).mockImplementation(async (callback) =>
+      callback({ query: vi.fn() })
+    );
+  });
+
+  it("sets the user inactive and revokes existing sessions", async () => {
+    const inactiveEmployee: userRepository.UserWithBranchRow = {
+      ...employee,
+      is_active: false,
+      updated_at: new Date("2026-12-31T00:00:00.000Z"),
+    };
+
+    vi.mocked(userRepository.findById).mockResolvedValue(employee);
+    vi.mocked(userRepository.updateStatus).mockResolvedValue(inactiveEmployee);
+    vi.mocked(userSessionRepository.revokeAllUserSessions).mockResolvedValue(2);
+
+    const result = await deactivateUser(
+      employee.id,
+      { reason: "Resignation", remarks: "  Left the bank  " },
+      adminUser.id
+    );
+
+    expect(userRepository.updateStatus).toHaveBeenCalledWith(
+      employee.id,
+      false,
+      expect.any(Object)
+    );
+    expect(userSessionRepository.revokeAllUserSessions).toHaveBeenCalledWith(
+      employee.id,
+      expect.any(Object)
+    );
+    expect(result.user.isActive).toBe(false);
+    expect(result.reason).toBe("RESIGNATION");
+    expect(result.remarks).toBe("Left the bank");
+  });
+
+  it("rejects self-deactivation", async () => {
+    await expect(
+      deactivateUser(adminUser.id, { reason: "OTHER" }, adminUser.id)
+    ).rejects.toEqual(
+      expect.objectContaining({
+        message: "You cannot deactivate your own account",
+        statusCode: 403,
+      })
+    );
+    expect(userRepository.findById).not.toHaveBeenCalled();
+  });
+
+  it("requires a deactivation reason", async () => {
+    vi.mocked(userRepository.findById).mockResolvedValue(employee);
+
+    await expect(
+      deactivateUser(employee.id, { remarks: "No reason given" }, adminUser.id)
+    ).rejects.toEqual(
+      expect.objectContaining({
+        message: "Deactivation reason is required",
+      })
+    );
+  });
+
+  it("rejects an already inactive user", async () => {
+    vi.mocked(userRepository.findById).mockResolvedValue({
+      ...employee,
+      is_active: false,
+    });
+
+    await expect(
+      deactivateUser(employee.id, { reason: "SUSPENSION" }, adminUser.id)
+    ).rejects.toEqual(
+      expect.objectContaining({
+        message: "User is already inactive",
+      })
+    );
+  });
+});
+
+describe("reactivateUser", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("sets an inactive user back to active", async () => {
+    const inactiveEmployee: userRepository.UserWithBranchRow = {
+      ...employee,
+      is_active: false,
+    };
+
+    vi.mocked(userRepository.findById).mockResolvedValue(inactiveEmployee);
+    vi.mocked(userRepository.updateStatus).mockResolvedValue(employee);
+
+    const result = await reactivateUser(employee.id, {
+      remarks: "Returned from leave",
+    });
+
+    expect(userRepository.updateStatus).toHaveBeenCalledWith(employee.id, true);
+    expect(result.user.isActive).toBe(true);
+    expect(result.remarks).toBe("Returned from leave");
+  });
+
+  it("rejects an already active user", async () => {
+    vi.mocked(userRepository.findById).mockResolvedValue(employee);
+
+    await expect(reactivateUser(employee.id, {})).rejects.toEqual(
+      expect.objectContaining({
+        message: "User is already active",
       })
     );
   });

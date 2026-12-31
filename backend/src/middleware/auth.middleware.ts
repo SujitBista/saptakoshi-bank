@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { USER_ROLES, normalizeUserRole } from "@saptakoshi/shared";
 import { verifyToken } from "../auth/jwt";
+import { findAuthStatus } from "../repositories/user.repository";
 import { touchUserSession } from "../repositories/user-session.repository";
 import { signOutDescription } from "../services/admin-auth.service";
 import { recordUserActivity } from "../services/user-activity.service";
@@ -52,6 +53,13 @@ export async function requireAuth(
     }
 
     if (session !== "active") {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const account = await findAuthStatus(payload.sub);
+
+    if (!account?.is_active) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }

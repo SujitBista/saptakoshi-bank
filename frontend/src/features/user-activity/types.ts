@@ -48,6 +48,8 @@ export const USER_ACTIVITY_ACTIONS = [
   { value: "CREATED_USER", label: "User created" },
   { value: "UPDATED_USER", label: "User updated" },
   { value: "CHANGED_USER_STATUS", label: "Status changed" },
+  { value: "DEACTIVATED_USER", label: "User deactivated" },
+  { value: "REACTIVATED_USER", label: "User reactivated" },
   { value: "TRANSFERRED_USER", label: "Branch transfer" },
   { value: "RESET_PASSWORD", label: "Password reset" },
 ] as const;

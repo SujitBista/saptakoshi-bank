@@ -218,6 +218,14 @@ export function UserListContent() {
     );
   }
 
+  function canChangeUserStatus(targetUser: User): boolean {
+    if (targetUser.isActive) {
+      return targetUser.id !== user?.id;
+    }
+
+    return true;
+  }
+
   if (!isReady || !user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-brand-blue-05">
@@ -406,6 +414,7 @@ export function UserListContent() {
                             <UserRowActions
                               user={item}
                               canTransfer={canTransferUser(item)}
+                              canChangeStatus={canChangeUserStatus(item)}
                               onStatusClick={openStatusDialog}
                               onResetClick={openResetDialog}
                               onTransferClick={openTransferDialog}
@@ -435,6 +444,7 @@ export function UserListContent() {
                         <UserRowActions
                           user={item}
                           canTransfer={canTransferUser(item)}
+                          canChangeStatus={canChangeUserStatus(item)}
                           onStatusClick={openStatusDialog}
                           onResetClick={openResetDialog}
                           onTransferClick={openTransferDialog}
@@ -489,6 +499,7 @@ export function UserListContent() {
       </div>
 
       <UserStatusDialog
+        key={`${selectedUser?.id ?? "none"}-${isStatusDialogOpen ? "open" : "closed"}`}
         user={selectedUser}
         open={isStatusDialogOpen}
         onClose={() => {

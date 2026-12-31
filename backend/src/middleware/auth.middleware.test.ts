@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { USER_ROLES } from "@saptakoshi/shared";
 import { signToken } from "../auth/jwt";
 import { requireAdmin, requireAuth } from "../middleware/auth.middleware";
+import * as userRepository from "../repositories/user.repository";
 import * as userSessionRepository from "../repositories/user-session.repository";
 import * as userActivityService from "../services/user-activity.service";
 
 vi.mock("../repositories/user-session.repository");
+vi.mock("../repositories/user.repository");
 vi.mock("../services/user-activity.service", () => ({
   recordUserActivity: vi.fn(),
 }));
@@ -29,6 +31,10 @@ describe("auth middleware", () => {
   beforeEach(() => {
     next = vi.fn();
     vi.mocked(userSessionRepository.touchUserSession).mockResolvedValue("active");
+    vi.mocked(userRepository.findAuthStatus).mockResolvedValue({
+      id: 7,
+      is_active: true,
+    });
   });
 
   it("requireAuth sets req.user from a valid bearer token", async () => {
@@ -83,6 +89,30 @@ describe("auth middleware", () => {
       description: "Signed out of the admin portal after inactivity",
     });
     expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("requireAuth rejects an inactive user", async () => {
+    vi.mocked(userRepository.findAuthStatus).mockResolvedValue({
+      id: 7,
+      is_active: false,
+    });
+    const token = signToken({
+      sub: 7,
+      email: "admin@saptakoshi.com",
+      role: USER_ROLES.ADMIN,
+      branchId: null,
+      sid: SESSION_ID,
+    });
+    const req = {
+      headers: { authorization: `Bearer ${token}` },
+    } as Request;
+    const res = createMockResponse();
+
+    await requireAuth(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith({ error: "Unauthorized" });
     expect(next).not.toHaveBeenCalled();
   });
 

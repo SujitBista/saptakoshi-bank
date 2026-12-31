@@ -143,6 +143,19 @@ export async function findAll(
   );
 }
 
+export async function findAuthStatus(
+  id: number
+): Promise<{ id: number; is_active: boolean } | null> {
+  const rows = await query<{ id: number; is_active: boolean }>(
+    `SELECT id, is_active
+     FROM users
+     WHERE id = $1`,
+    [id]
+  );
+
+  return rows[0] ?? null;
+}
+
 export async function findById(
   id: number,
   executor: DbExecutor = { query }
@@ -246,9 +259,10 @@ export async function update(
 
 export async function updateStatus(
   id: number,
-  isActive: boolean
+  isActive: boolean,
+  executor: DbExecutor = { query }
 ): Promise<UserWithBranchRow | null> {
-  const rows = await query<{ id: number }>(
+  const rows = await executor.query<{ id: number }>(
     `UPDATE users
      SET is_active = $2,
          updated_at = NOW()
@@ -261,7 +275,7 @@ export async function updateStatus(
     return null;
   }
 
-  return findById(rows[0].id);
+  return findById(rows[0].id, executor);
 }
 
 export async function updateBranchId(

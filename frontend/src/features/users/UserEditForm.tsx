@@ -20,11 +20,6 @@ const ROLE_OPTIONS = [
   { value: "ADMIN", label: "Admin" },
 ];
 
-const STATUS_OPTIONS = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-];
-
 interface UserEditFormProps {
   defaultValues: UserEditFormValues;
   branchOptions: BranchOption[];
@@ -123,13 +118,6 @@ export function UserEditForm({
           disabled={selectedRole === "ADMIN"}
         />
       </div>
-
-      <Select
-        label="Status"
-        options={STATUS_OPTIONS}
-        error={errors.status?.message}
-        {...register("status")}
-      />
 
       <div className="flex justify-end gap-3 border-t border-brand-black-15 pt-5">
         <Button type="button" variant="outline" onClick={onCancel}>

@@ -80,7 +80,6 @@ export const userEditFormSchema = z
       .email("Enter a valid email address"),
     branchId: z.string(),
     role: roleSchema,
-    status: statusSchema,
   })
   .superRefine((values, context) => {
     if (
@@ -122,7 +121,28 @@ export const transferBranchSchema = z
     }
   });
 
+export const deactivateUserSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Deactivation reason is required")
+    .refine(
+      (value) =>
+        ["RESIGNATION", "RETIREMENT", "TERMINATION", "SUSPENSION", "OTHER"].includes(
+          value
+        ),
+      "Reason must be Resignation, Retirement, Termination, Suspension, or Other"
+    ),
+  remarks: z.string().trim().max(500, "Remarks must be 500 characters or less"),
+});
+
+export const reactivateUserSchema = z.object({
+  remarks: z.string().trim().max(500, "Remarks must be 500 characters or less"),
+});
+
 export type UserCreateFormSchemaValues = z.infer<typeof userCreateFormSchema>;
 export type UserEditFormSchemaValues = z.infer<typeof userEditFormSchema>;
 export type ResetPasswordSchemaValues = z.infer<typeof resetPasswordSchema>;
 export type TransferBranchSchemaValues = z.infer<typeof transferBranchSchema>;
+export type DeactivateUserSchemaValues = z.infer<typeof deactivateUserSchema>;
+export type ReactivateUserSchemaValues = z.infer<typeof reactivateUserSchema>;

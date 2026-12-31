@@ -6,6 +6,7 @@ import * as employeeBranchHistoryRepository from "../repositories/employee-branc
 import type { AuthenticatedUser } from "../middleware/auth.middleware";
 import type { UserWithBranchRow } from "../repositories/user.repository";
 import * as userRepository from "../repositories/user.repository";
+import * as userSessionRepository from "../repositories/user-session.repository";
 
 export class UserError extends Error {
   constructor(
@@ -63,6 +64,47 @@ export interface ChangeOwnPasswordPayload {
 export interface TransferUserBranchPayload {
   branchId?: number;
   remarks?: string;
+}
+
+export const USER_DEACTIVATION_REASONS = [
+  "RESIGNATION",
+  "RETIREMENT",
+  "TERMINATION",
+  "SUSPENSION",
+  "OTHER",
+] as const;
+
+export type UserDeactivationReason = (typeof USER_DEACTIVATION_REASONS)[number];
+
+export const USER_DEACTIVATION_REASON_LABELS: Record<
+  UserDeactivationReason,
+  string
+> = {
+  RESIGNATION: "Resignation",
+  RETIREMENT: "Retirement",
+  TERMINATION: "Termination",
+  SUSPENSION: "Suspension",
+  OTHER: "Other",
+};
+
+export interface DeactivateUserPayload {
+  reason?: string;
+  remarks?: string;
+}
+
+export interface ReactivateUserPayload {
+  remarks?: string;
+}
+
+export interface DeactivateUserResult {
+  user: UserDto;
+  reason: UserDeactivationReason;
+  remarks: string | null;
+}
+
+export interface ReactivateUserResult {
+  user: UserDto;
+  remarks: string | null;
 }
 
 export const DEFAULT_USER_PAGE = 1;
@@ -340,7 +382,7 @@ export async function updateUser(
     username,
     email,
     role,
-    isActive: payload.isActive ?? existing.is_active,
+    isActive: existing.is_active,
   });
 
   if (!row) {
@@ -350,17 +392,131 @@ export async function updateUser(
   return toUserDto(row);
 }
 
-export async function updateUserStatus(
+const REMARKS_MAX_LENGTH = 500;
+
+function normalizeRemarks(remarks: string | undefined): string | null {
+  if (remarks === undefined) {
+    return null;
+  }
+
+  if (typeof remarks !== "string") {
+    throw new UserError("Remarks must be text");
+  }
+
+  const value = remarks.trim();
+
+  if (!value) {
+    return null;
+  }
+
+  if (value.length > REMARKS_MAX_LENGTH) {
+    throw new UserError("Remarks must be 500 characters or less");
+  }
+
+  return value;
+}
+
+function validateDeactivationReason(reason: string | undefined): UserDeactivationReason {
+  const normalized = reason?.trim().toUpperCase() ?? "";
+
+  if (!normalized) {
+    throw new UserError("Deactivation reason is required");
+  }
+
+  if (
+    !(USER_DEACTIVATION_REASONS as readonly string[]).includes(normalized)
+  ) {
+    throw new UserError(
+      "Reason must be Resignation, Retirement, Termination, Suspension, or Other"
+    );
+  }
+
+  return normalized as UserDeactivationReason;
+}
+
+export function formatDeactivationAuditDescription(
+  fullName: string,
+  reason: UserDeactivationReason,
+  remarks: string | null
+): string {
+  const reasonLabel = USER_DEACTIVATION_REASON_LABELS[reason];
+  const remarksSuffix = remarks ? ` Remarks: ${remarks}` : "";
+  return `Deactivated ${fullName}. Reason: ${reasonLabel}.${remarksSuffix}`;
+}
+
+export function formatReactivationAuditDescription(
+  fullName: string,
+  remarks: string | null
+): string {
+  const remarksSuffix = remarks ? ` Remarks: ${remarks}` : "";
+  return `Reactivated ${fullName}.${remarksSuffix}`;
+}
+
+export async function deactivateUser(
   id: number,
-  isActive: boolean
-): Promise<UserDto> {
-  const row = await userRepository.updateStatus(id, isActive);
+  payload: DeactivateUserPayload,
+  actorId: number
+): Promise<DeactivateUserResult> {
+  if (id === actorId) {
+    throw new UserError("You cannot deactivate your own account", 403);
+  }
+
+  const existing = await userRepository.findById(id);
+
+  if (!existing) {
+    throw new UserError("User not found", 404);
+  }
+
+  if (!existing.is_active) {
+    throw new UserError("User is already inactive");
+  }
+
+  const reason = validateDeactivationReason(payload.reason);
+  const remarks = normalizeRemarks(payload.remarks);
+
+  const row = await withTransaction(async (executor) => {
+    const updated = await userRepository.updateStatus(id, false, executor);
+
+    if (!updated) {
+      throw new UserError("User not found", 404);
+    }
+
+    await userSessionRepository.revokeAllUserSessions(id, executor);
+    return updated;
+  });
+
+  return {
+    user: toUserDto(row),
+    reason,
+    remarks,
+  };
+}
+
+export async function reactivateUser(
+  id: number,
+  payload: ReactivateUserPayload
+): Promise<ReactivateUserResult> {
+  const existing = await userRepository.findById(id);
+
+  if (!existing) {
+    throw new UserError("User not found", 404);
+  }
+
+  if (existing.is_active) {
+    throw new UserError("User is already active");
+  }
+
+  const remarks = normalizeRemarks(payload.remarks);
+  const row = await userRepository.updateStatus(id, true);
 
   if (!row) {
     throw new UserError("User not found", 404);
   }
 
-  return toUserDto(row);
+  return {
+    user: toUserDto(row),
+    remarks,
+  };
 }
 
 export async function transferUserBranch(

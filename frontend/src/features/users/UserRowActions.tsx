@@ -16,6 +16,7 @@ const actionButtonClass =
 interface UserRowActionsProps {
   user: User;
   canTransfer: boolean;
+  canChangeStatus: boolean;
   onStatusClick: (user: User) => void;
   onResetClick: (user: User) => void;
   onTransferClick: (user: User) => void;
@@ -24,6 +25,7 @@ interface UserRowActionsProps {
 export function UserRowActions({
   user,
   canTransfer,
+  canChangeStatus,
   onStatusClick,
   onResetClick,
   onTransferClick,
@@ -48,9 +50,11 @@ export function UserRowActions({
           <span className="sr-only"> actions for {user.fullName}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => onStatusClick(user)}>
-            {user.isActive ? "Disable" : "Enable"}
-          </DropdownMenuItem>
+          {canChangeStatus ? (
+            <DropdownMenuItem onClick={() => onStatusClick(user)}>
+              {user.isActive ? "Deactivate User" : "Reactivate User"}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onClick={() => onResetClick(user)}>
             Reset Password
           </DropdownMenuItem>

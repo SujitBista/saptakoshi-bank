@@ -50,6 +50,8 @@ const ACTION_BADGE_VARIANTS: Record<
   SUBMITTED_CASH: "warning",
   CREATED_USER: "info",
   CHANGED_USER_STATUS: "warning",
+  DEACTIVATED_USER: "danger",
+  REACTIVATED_USER: "success",
   TRANSFERRED_USER: "info",
   RESET_PASSWORD: "warning",
 };

@@ -28,7 +28,6 @@ function toUpdatePayload(values: UserEditFormValues) {
     email: values.email.trim(),
     branchId: values.branchId ? Number(values.branchId) : null,
     role: values.role,
-    isActive: values.status === "active",
   };
 }
 
@@ -103,15 +102,40 @@ export async function updateUser(
   return response.user;
 }
 
-export async function updateUserStatus(
+export async function deactivateUser(
   id: number,
-  isActive: boolean
+  reason: string,
+  remarks?: string
 ): Promise<User> {
-  const response = await apiClient<UserResponse>(`/api/admin/users/${id}/status`, {
-    method: "PATCH",
-    body: { isActive },
-    token: getToken(),
-  });
+  const response = await apiClient<UserResponse>(
+    `/api/admin/users/${id}/deactivate`,
+    {
+      method: "PATCH",
+      body: {
+        reason,
+        remarks: remarks?.trim() || undefined,
+      },
+      token: getToken(),
+    }
+  );
+
+  return response.user;
+}
+
+export async function reactivateUser(
+  id: number,
+  remarks?: string
+): Promise<User> {
+  const response = await apiClient<UserResponse>(
+    `/api/admin/users/${id}/reactivate`,
+    {
+      method: "PATCH",
+      body: {
+        remarks: remarks?.trim() || undefined,
+      },
+      token: getToken(),
+    }
+  );
 
   return response.user;
 }
@@ -156,7 +180,6 @@ export function userToEditFormValues(user: User): UserEditFormValues {
     email: user.email,
     branchId: user.branchId ? String(user.branchId) : "",
     role: user.role as "ADMIN" | "MAKER" | "CHECKER" | "TELLER",
-    status: user.isActive ? "active" : "inactive",
   };
 }
 

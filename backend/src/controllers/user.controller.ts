@@ -1,15 +1,18 @@
 import type { Request, Response } from "express";
 import {
   createUser,
+  deactivateUser,
   DEFAULT_USER_PAGE,
   DEFAULT_USER_PAGE_SIZE,
+  formatDeactivationAuditDescription,
+  formatReactivationAuditDescription,
   getUserById,
   listUsers,
   MAX_USER_PAGE_SIZE,
+  reactivateUser,
   resetUserPassword,
   transferUserBranch,
   updateUser,
-  updateUserStatus,
   UserError,
 } from "../services/user.service";
 import { recordUserActivity } from "../services/user-activity.service";
@@ -168,7 +171,7 @@ export async function putUser(req: Request, res: Response): Promise<void> {
   }
 }
 
-export async function patchUserStatus(
+export async function patchUserDeactivate(
   req: Request,
   res: Response
 ): Promise<void> {
@@ -179,23 +182,66 @@ export async function patchUserStatus(
     return;
   }
 
-  const { isActive } = req.body as { isActive?: boolean };
+  const actorId = req.user?.id;
 
-  if (typeof isActive !== "boolean") {
-    res.status(400).json({ error: "isActive must be a boolean" });
+  if (!actorId) {
+    res.status(401).json({ error: "Authentication required" });
     return;
   }
 
+  const reason = typeof req.body?.reason === "string" ? req.body.reason : undefined;
+  const remarks =
+    typeof req.body?.remarks === "string" ? req.body.remarks : undefined;
+
   try {
-    const user = await updateUserStatus(id, isActive);
-    if (req.user) {
-      void recordUserActivity({
-        userId: req.user.id,
-        action: "CHANGED_USER_STATUS",
-        description: `Set ${user.fullName} to ${user.isActive ? "active" : "inactive"}`,
-      });
-    }
-    res.json({ user });
+    const result = await deactivateUser(id, { reason, remarks }, actorId);
+    void recordUserActivity({
+      userId: actorId,
+      action: "DEACTIVATED_USER",
+      description: formatDeactivationAuditDescription(
+        result.user.fullName,
+        result.reason,
+        result.remarks
+      ),
+    });
+    res.json({ user: result.user });
+  } catch (error) {
+    handleUserError(error, res);
+  }
+}
+
+export async function patchUserReactivate(
+  req: Request,
+  res: Response
+): Promise<void> {
+  const id = Number(req.params.id);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid user id" });
+    return;
+  }
+
+  const actorId = req.user?.id;
+
+  if (!actorId) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  const remarks =
+    typeof req.body?.remarks === "string" ? req.body.remarks : undefined;
+
+  try {
+    const result = await reactivateUser(id, { remarks });
+    void recordUserActivity({
+      userId: actorId,
+      action: "REACTIVATED_USER",
+      description: formatReactivationAuditDescription(
+        result.user.fullName,
+        result.remarks
+      ),
+    });
+    res.json({ user: result.user });
   } catch (error) {
     handleUserError(error, res);
   }
