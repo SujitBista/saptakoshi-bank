@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { UserRole } from "@saptakoshi/shared";
 import { IDLE_TIMEOUT_MS, USER_ROLES } from "@saptakoshi/shared";
@@ -26,6 +26,18 @@ type UseAuthOptions = {
   loginPath?: string;
   forbiddenPath?: string;
 };
+
+function subscribeToHydration() {
+  return () => {};
+}
+
+function getClientHydrationSnapshot() {
+  return true;
+}
+
+function getServerHydrationSnapshot() {
+  return false;
+}
 
 function isRoleAllowed(
   userRole: UserRole,
@@ -53,7 +65,12 @@ export function useAuth(options: UseAuthOptions = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const loggingOut = useRef(false);
-  const storedUser = getUser();
+  const hasHydrated = useSyncExternalStore(
+    subscribeToHydration,
+    getClientHydrationSnapshot,
+    getServerHydrationSnapshot
+  );
+  const storedUser = hasHydrated ? getUser() : null;
   const allowedRolesKey = allowedRoles?.join("|") ?? "";
   const resetPasswordPath = storedUser
     ? getResetPasswordPathForRole(storedUser.role)
@@ -146,6 +163,8 @@ export function useAuth(options: UseAuthOptions = {}) {
   }, [pathname]);
 
   useEffect(() => {
+    if (!hasHydrated) return;
+
     if (!isAuthenticated()) {
       router.replace(loginPath);
       return;
@@ -175,7 +194,7 @@ export function useAuth(options: UseAuthOptions = {}) {
     }
     // router methods are stable; allowedRoles is keyed to avoid array identity loops
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowedRolesKey, forbiddenPath, loginPath, pathname, requiredRole]);
+  }, [allowedRolesKey, forbiddenPath, hasHydrated, loginPath, pathname, requiredRole]);
 
   async function endSession(reason?: "idle") {
     if (loggingOut.current) return;
